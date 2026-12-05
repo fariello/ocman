@@ -218,6 +218,8 @@ __version__: str = "1.3.0"
 OPENAI_COMPATIBLE_PACKAGES: set[str] = {
     "@ai-sdk/openai",
     "@ai-sdk/openai-compatible",
+    # opencode v2 package name for OpenAI-compatible providers.
+    "@opencode/ai/providers/openai-compatible",
 }
 
 # Default opencode config search paths.
@@ -682,6 +684,13 @@ def strip_jsonc_comments(text: str) -> str:
     """
     Strip single-line (//) and block (/* */) comments from JSONC text.
 
+    Comment markers are only recognized OUTSIDE string literals: JSONC
+    strings may legitimately contain '//' (URLs like
+    "https://opencode.ai/config.json"), '/*' (globs like "src/*/*.py"),
+    or escaped quotes (\\"), and a naive regex would cut those strings in
+    half and produce invalid JSON. Backslash escapes inside strings are
+    honored, so a string cannot be terminated by an escaped quote.
+
     Args:
         text:
             JSONC content.
@@ -689,11 +698,41 @@ def strip_jsonc_comments(text: str) -> str:
     Returns:
         JSON-compatible text with comments removed.
     """
-
-    # Remove block comments first, then line comments.
-    text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
-    text = re.sub(r"//[^\n]*", "", text)
-    return text
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    in_string = False
+    while i < n:
+        ch = text[i]
+        if in_string:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])  # escaped char: copy verbatim
+                i += 2
+                continue
+            if ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+        elif ch == "/" and i + 1 < n:
+            nxt = text[i + 1]
+            if nxt == "/":  # line comment: drop up to (not including) newline
+                j = text.find("\n", i)
+                i = n if j == -1 else j
+            elif nxt == "*":  # block comment: drop through closing '*/'
+                j = text.find("*/", i + 2)
+                i = n if j == -1 else j + 2
+            else:
+                out.append(ch)
+                i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
 
 
 def load_opencode_config(verbosity: int = 0) -> dict[str, Any]:
@@ -827,22 +866,37 @@ def extract_models_from_config(config: dict[str, Any]) -> list[ModelInfo]:
         List of ModelInfo for all providers with OpenAI-compatible APIs.
     """
 
-    providers = config.get("provider", {})
+    # opencode v1 used a top-level "provider" key with per-provider "npm"
+    # packages and "options.baseURL"; v2 renames the key to "providers"
+    # (plural), the package field to "package", and moves the baseURL under
+    # "settings". Read both shapes; on a provider-id collision v2 wins.
+    providers: dict[str, Any] = {}
+    for source in (config.get("provider") or {}, config.get("providers") or {}):
+        if not isinstance(source, dict):
+            continue
+        for provider_id, provider_data in source.items():
+            if isinstance(provider_data, dict):
+                providers[provider_id] = provider_data
+
     models: list[ModelInfo] = []
 
     for provider_id, provider_data in providers.items():
-        if not isinstance(provider_data, dict):
-            continue
-
-        npm_package = provider_data.get("npm", "")
-        compatible = npm_package in OPENAI_COMPATIBLE_PACKAGES
+        package = provider_data.get("package") or provider_data.get("npm") or ""
+        compatible = package in OPENAI_COMPATIBLE_PACKAGES
 
         options = provider_data.get("options", {})
-        api_key = expand_env_vars(options.get("apiKey", ""))
-        base_url = expand_env_vars(options.get("baseURL", ""))
+        settings = provider_data.get("settings", {})
+        if not isinstance(options, dict):
+            options = {}
+        if not isinstance(settings, dict):
+            settings = {}
+        api_key = expand_env_vars(options.get("apiKey") or settings.get("apiKey", ""))
+        base_url = expand_env_vars(
+            options.get("baseURL") or settings.get("baseURL", "")
+        )
 
         # For standard OpenAI provider, default baseURL.
-        if not base_url and npm_package == "@ai-sdk/openai":
+        if not base_url and package == "@ai-sdk/openai":
             base_url = "https://api.openai.com/v1"
 
         provider_models = provider_data.get("models", {})

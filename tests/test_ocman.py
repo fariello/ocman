@@ -6892,3 +6892,91 @@ def test_cli_lp_dirs_with_json(temp_db, monkeypatch, capsys):
 
 
 
+
+
+# --- JSONC comment stripping must be string-aware ---------------------------
+
+def test_strip_jsonc_comments_keeps_strings_intact():
+    """strip_jsonc_comments used naive regexes that treated every '//' and
+    '/*' as a comment start, including inside string literals. Real opencode
+    configs are full of them ("$schema": "https://opencode.ai/config.json",
+    provider baseURLs, glob patterns), so stripping mangled '"https://x/y"'
+    into an unterminated '"https:' and json.loads died with 'Invalid control
+    character' (found live during v2.4.5 validation: 'ocman list models'
+    crashed on the user's real opencode.jsonc). Stripping must skip comments
+    inside strings and honour backslash escapes, while still removing real
+    comments.
+    """
+    import json
+    src = (
+        "{\n"
+        "  // a real line comment\n"
+        '  "$schema": "https://opencode.ai/config.json",\n'
+        "  /* a real block comment */\n"
+        '  "url": "http://localhost:8080/v1",\n'
+        '  "glob": "src/*/*.py",\n'
+        '  "escaped": "quote \\" still string",\n'
+        '  "after": 1\n'
+        "}"
+    )
+    stripped = ocman.strip_jsonc_comments(src)
+    parsed = json.loads(stripped)  # must not raise
+    assert parsed["$schema"] == "https://opencode.ai/config.json"
+    assert parsed["url"] == "http://localhost:8080/v1"
+    assert parsed["glob"] == "src/*/*.py"
+    assert parsed["escaped"] == 'quote " still string'
+    assert parsed["after"] == 1
+    assert "a real line comment" not in stripped
+    assert "a real block comment" not in stripped
+
+
+def test_extract_models_from_v2_providers_config():
+    """opencode v2.4.5 writes a different config dialect than v1: top-level
+    'providers' (plural, not 'provider'), per-provider 'package' (not 'npm'),
+    and the provider baseURL under 'settings.baseURL' (not 'options.baseURL').
+    Found live during v2 validation: 'ocman list models' on this machine's
+    real v2 config reported no models. extract_models_from_config must read
+    the v2 shape while still supporting the v1 shape.
+    """
+    v2_config = {
+        "providers": {
+            "strata": {
+                "package": "@opencode/ai/providers/openai-compatible",
+                "name": "Strata (local)",
+                "options": {"apiKey": "sk-test"},
+                "settings": {"baseURL": "http://127.0.0.1:8080/v1"},
+                "models": {
+                    "qwen3.8": {"name": "Qwen3.8",
+                                "limit": {"context": 131072}},
+                },
+            },
+        },
+        "model": "strata/qwen3.8",
+    }
+    models = ocman.extract_models_from_config(v2_config)
+    assert len(models) == 1, f"v2 providers not read: {models}"
+    m = models[0]
+    assert m.provider_id == "strata"
+    assert m.model_id == "qwen3.8"
+    assert m.name == "Qwen3.8"
+    assert m.base_url == "http://127.0.0.1:8080/v1"
+    assert m.api_key == "sk-test"
+    assert m.compatible is True
+
+    # v1 shape must keep working.
+    v1_config = {
+        "provider": {
+            "openai": {
+                "npm": "@ai-sdk/openai-compatible",
+                "options": {"apiKey": "sk-v1", "baseURL": "http://x/v1"},
+                "models": {"m1": {"name": "M1",
+                                  "cost": {"input": 1.0, "output": 2.0}}},
+            },
+        },
+    }
+    v1 = ocman.extract_models_from_config(v1_config)
+    assert len(v1) == 1
+    assert v1[0].base_url == "http://x/v1"
+    assert v1[0].compatible is True
+    assert v1[0].cost_input == 1.0
+    assert v1[0].cost_output == 2.0
