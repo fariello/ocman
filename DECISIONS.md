@@ -437,3 +437,25 @@ Full rationale: `.agents/plans/executed/20260725-2325-01-pending-actions-ipd.md`
 - **Documented caveat.** If a user switches sessions in the TUI via `/sessions` but has not yet taken an action in the new session, the log reflects the last active session until the first interaction.
 
 Full rationale: `.agents/plans/executed/20260728-0032-01-lr-reliable-session-attribution-ipd.md`.
+
+## 2026-12-05: OpenCode v2 compatibility via one schema resolver and DB-first recovery
+
+### Context
+
+OpenCode v2.4.5 changed the session storage layout: live data moved from `session`/`message`/`part` to `session_v2`/`session_message`/`session_part` (the legacy tables survive only as frozen migration leftovers), `session_input`/`session_context_epoch` were removed, the `storage/session_diff` sidecar was removed, and `opencode export <sid>` was replaced by `opencode session export <sid>` emitting a flatter JSON shape. ocman 1.3.0 hardcoded the v1 tables throughout, so against a v2 DB it crashed with `no such table: session_input`, reported data frozen at the migration date, and its doctor orphan check flagged tens of thousands of live v2 rows and recommended a destructive `clean-orphans` that would have deleted them. Tracked as projectmem issues #0001-#0005 and upstream farrello/ocman#3/#4. The goal was local-first: fix this clone now, with an upstream PR as a best-effort afterthought.
+
+### Decision
+
+- **One resolver, no per-site branching (D1).** A single `oc_schema(cur)` detects the generation (v2 when BOTH `session_v2` and `session_message` exist, v1 when `session` exists, else None) and effective-table helpers (`_session_table`/`_message_table`/`_part_table`) return the live table names. Every SQL site and table-list iteration routes through them. Detection is per-call with no caching, so the DB can be migrated between invocations and tests that swap DB paths stay correct.
+- **Fail-closed destructive paths (D2).** Every destructive operation resolves the schema BEFORE opening a transaction and raises a clear `RecoveryError` on an unrecognized schema. All `SESSION_RELATIONAL_TABLES`/`PROJECT_RELATIONAL_TABLES` iterations are guarded with `_table_exists`/`_table_columns`, so a v1-only table absent on v2 can never crash or abort a half-done transaction.
+- **Orphan join retargeted to the detected table (D3).** `check_orphan_rows` validates children against the DETECTED session table (`session_v2` on v2), and tables without a session FK (event/event_sequence) are checked against the union of all existing session tables. This stops the false orphan positives and stops `clean-orphans` from deleting live v2 rows.
+- **DB-first recovery with a fixed subprocess fallback (D4).** Rather than rewire every recovery caller to the new export contract, `db_export_session_data` becomes schema-aware (the v2 branch reads `session_v2`/`session_message`/`session_part`, takes the role from the `type` column, orders parts by `ordinal`) and emits the EXISTING nested `{info, messages:[...]}` shape, so the nested parser is unchanged. `write_export_to_temp` is fixed to the new `opencode session export` command and `extract_opencode_turns` gains a flat-shape branch, so the fallback parses. An explicit `RecoveryError` is raised when both fail (no silent empty transcripts).
+- **v2 role from a column, part ordering by ordinal (D5/D6).** v2 stores the role in the `session_message.type` column (not in the `data` JSON), and `session_part` has no `id` (PK is `(message_id, ordinal)`), so the role is read from the column and parts are ordered by `ordinal`.
+- **Honest v2 storage no-op (D7).** Because v2 dropped the `session_diff` sidecar, `check_orphan_diff_files`, delete-time diff resolution, and backup/restore session_diff handling compare against the union of existing session tables and report an honest skip (not a misleading count) when the directory is absent on v2.
+- **No v1 removal (D8).** v1 schema support is preserved; the v1 fixture suite stays green throughout.
+
+### Rejected alternatives
+
+- **Per-call-site schema branching:** rejected. It scatters schema knowledge across ~100 SQL sites and lets it drift. The resolver keeps it in exactly one place.
+- **Rewiring every recovery caller to the new `opencode session export` contract:** rejected. Recovery is shared by CLI recover, `session show --head/--tail`, the TUI transcript tab, and delete-time extraction. Keeping the export-file (nested shape) contract and making the DB export schema-aware avoids rewiring every caller while still fixing the broken subprocess path as the fallback.
+- **One-shot big-bang v2 rewrite:** rejected in favor of phased P0 safety -> P1 schema detection -> P2 recovery -> P3 read paths, each with its own red-first test and review gate. See `.agents/plans/executed/20261205-1751-01-ocman-v2-compat-ipd.md`.

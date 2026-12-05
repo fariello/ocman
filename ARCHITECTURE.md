@@ -68,7 +68,9 @@ UI updates from those threads are marshalled back onto the Textual event loop wi
 - **SQLite database** (`~/.local/share/opencode/opencode.db` by default). The relevant
   tables and their session foreign-key columns are enumerated centrally in
   `SESSION_RELATIONAL_TABLES` in `ocman/cli.py`; all delete/export/import/cleanup logic iterates
-  that list, so table identifiers are never taken from untrusted input.
+  that list, so table identifiers are never taken from untrusted input. On v2 the LIVE tables
+  differ (`session_v2`/`session_message`/`session_part`); see **OpenCode schema generation
+  (v1 vs v2)** below for the resolver that picks them.
 - **`.ocbox` export bundle** (a ZIP): `meta.json`, one `db_data/<table>.jsonl` per relational
   table (streamed in batches to keep memory flat), and `session_diffs/<session_id>.json`
   storage files, all written by the shared `_write_ocbox` packer. A **session** bundle
@@ -99,6 +101,44 @@ UI updates from those threads are marshalled back onto the Textual event loop wi
   missing, empty, corrupt, or unknown-schema file loads as an empty list rather than crashing;
   malformed items are dropped. On drain the manifest never runs blindly: each item is re-resolved
   against the current database, re-previewed, and re-confirmed.
+
+## OpenCode schema generation (v1 vs v2)
+
+OpenCode changed the session storage layout between v1 and v2.4.5:
+
+- **v1** stores live session data in `session` / `message` / `part` (plus
+  `session_input` / `session_context_epoch`).
+- **v2** moves live data to `session_v2` / `session_message` / `session_part` /
+  `session_inbox` (the legacy `session` / `message` / `part` survive only as frozen
+  migration leftovers), drops `session_input` / `session_context_epoch`, and removes the
+  `storage/session_diff` sidecar. On v2 the role lives in the `session_message.type`
+  COLUMN (not in the `data` JSON), and `session_part` has no `id` (PK is
+  `(message_id, ordinal)`).
+
+ocman does NOT hardcode either layout at call sites. A single resolver detects the
+generation and returns the live table names, and every read / delete / recovery / doctor
+path routes through it:
+
+- `oc_schema(cur)` returns `"v2"` when BOTH `session_v2` and `session_message` exist,
+  `"v1"` when `session` exists, else `None` (unrecognized). Detection is per-call (no
+  caching), so the DB can be migrated between invocations and tests that swap DB paths
+  stay correct.
+- `_session_table(cur)` / `_message_table(cur)` / `_part_table(cur)` return the live table
+  name (`session_v2` / `session_message` / `session_part` on v2, `session` / `message` /
+  `part` on v1), or `None` when the schema is unrecognized.
+- Destructive ops call `_require_schema(cur, op)` BEFORE opening a transaction and fail
+  closed with a clear `RecoveryError` on an unrecognized schema. `SESSION_RELATIONAL_TABLES`
+  / `PROJECT_RELATIONAL_TABLES` iterations are guarded with `_table_exists` /
+  `_table_columns`, so a v1-only table absent on v2 can never crash or abort a half-done
+  transaction.
+- The orphan check validates child rows against the detected session table (via
+  `_orphan_where_clause` / `_fk_session_parent`); tables without a session FK
+  (`event` / `event_sequence`) are checked against the UNION of all existing session
+  tables, so live v2 rows are never flagged orphaned and `clean-orphans` never deletes them.
+
+v1 schema support is preserved. The resolver is the single place that holds schema
+knowledge (see `.agents/plans/executed/20261205-1751-01-ocman-v2-compat-ipd.md` and
+`DECISIONS.md`).
 
 ## Cross-cutting design patterns
 
