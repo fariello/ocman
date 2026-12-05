@@ -4444,6 +4444,40 @@ def test_doctor_while_running_writes_nothing(doctor_db, monkeypatch, capsys):
     assert before == after
 
 
+def test_doctor_table_survives_cp1252_piped_stdout(doctor_db, monkeypatch):
+    """Windows pipes/redirects encode stdout/stderr with the ANSI code page
+    (cp1252 by default), so rendering the doctor summary table (unicode
+    box-drawing characters) raised UnicodeEncodeError; main()'s top-level
+    guard turned that into 'Unexpected error' + exit 1 and the table (the
+    command's main output) was lost. main() must reconfigure stdio to UTF-8
+    (errors='replace') so piped output degrades gracefully instead of
+    crashing. Reproduces on v1 AND v2 databases: it is a stdout-encoding
+    bug, not a schema bug, but it breaks every piped ocman invocation on
+    Windows consoles that default to cp1252.
+    """
+    import io
+    import sys as _sys
+    _tmp, db_path = doctor_db
+    _seed_doctor_db(db_path)
+    monkeypatch.setattr(ocman, "detect_running_opencode_status",
+                        lambda *a, **k: ("none", []))
+    monkeypatch.setattr(_sys, "argv", ["ocman", "doctor"])
+    buf = io.BytesIO()
+    cp = io.TextIOWrapper(buf, encoding="cp1252", errors="strict")
+    monkeypatch.setattr(_sys, "stdout", cp)
+    exit_code = 0
+    try:
+        ocman.cli.main()  # must not die on a unicode table
+    except SystemExit as exc:
+        exit_code = exc.code if isinstance(exc.code, int) else 0
+    finally:
+        cp.flush()
+    out = buf.getvalue().decode("utf-8", "replace")
+    assert exit_code == 0, f"doctor died on cp1252 stdout (exit {exit_code})"
+    assert "Unexpected error" not in out
+    assert "Check" in out, "doctor summary table did not render"
+
+
 # --- reclaim: checkpoint + VACUUM -------------------------------------------
 
 @pytest.mark.real_process_detection

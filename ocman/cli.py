@@ -18269,6 +18269,32 @@ def cli_pending(action: str, *, index: int | None = None, while_running: bool = 
     die(f"Unknown pending action: {action!r} (use list, run, or clear).")
 
 
+def _ensure_utf8_stdio() -> None:
+    """Make piped/redirected output unicode-safe on Windows.
+
+    On Windows, stdout/stderr that is a pipe or a file (not an interactive
+    console) encodes with the ANSI code page (cp1252 by default) instead of
+    the console's WriteConsoleW path, so non-ASCII characters (box-drawing
+    table characters, emoji in transcripts) raise UnicodeEncodeError
+    mid-render. main()'s top-level guard would turn that into
+    "Unexpected error" + exit 1, losing the command's output. Reconfigure to
+    UTF-8 with errors='replace' so output degrades gracefully instead of
+    crashing. No-op for streams that are already UTF-8 (the normal case under
+    pytest/CI) or that cannot be reconfigured.
+    """
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream is None or not hasattr(stream, "reconfigure"):
+                continue
+            encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+            if encoding.startswith("utf"):
+                continue
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001 - best-effort hardening only
+            pass
+
+
 def main() -> None:
     """Entry point wrapper: run the CLI, and never leak a raw traceback to the user.
 
@@ -18279,6 +18305,7 @@ def main() -> None:
     recover/compact tail).
     """
     import sys
+    _ensure_utf8_stdio()
     verbose = any(
         a in ("-v", "-vv", "-vvv", "--verbose") or (a.startswith("-v") and set(a[1:]) == {"v"})
         for a in sys.argv[1:]
