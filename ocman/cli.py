@@ -16221,23 +16221,32 @@ def _table_columns(cur, table: str) -> set:
 # OpenCode's `migration` ids are timestamped STRING names (e.g.
 # "20260622202450_simplify_session_input"), NOT integers, so parsing them as a numeric
 # "level" is wrong; what actually matters is whether the tables/columns our queries
-# read are present.
+# read are present. The core set is schema-generation aware (D1): a v2 database keeps
+# the legacy tables only as frozen migration leftovers, so its live core is
+# session_v2 + session_message; requiring the v1 set on a v2-only database (legacy
+# tables dropped) would wrongly report "unrecognized".
 _OC_CORE_TABLES = ("session", "message", "part", "event")
+_OC_V2_CORE_TABLES = ("session_v2", "session_message")
 
 
 def db_schema_fingerprint(cur) -> dict:
     """Fingerprint the OpenCode schema by TABLE PRESENCE (not a numeric migration level).
 
-    Returns ``{"recognized": bool, "newest_id": str|None, "detail": str,
-    "missing": list}``. The schema is RECOGNIZED when the core session-scoped tables
-    (:data:`_OC_CORE_TABLES`) exist; individual checks still schema-probe their own
-    columns/JSON shapes and self-report. The ``migration`` table (ids are timestamped
-    strings; there is no ``user_version``) is read only to REPORT the newest applied
-    migration name, never parsed as an integer. A legacy install may instead carry
-    ``__drizzle_migrations``; either counts as a present migration ledger.
+    Returns ``{"recognized": bool, "schema": "v2"|"v1"|None, "newest_id": str|None,
+    "detail": str, "missing": list}``. The schema is RECOGNIZED when the core
+    session-scoped tables for its detected generation (:data:`_OC_CORE_TABLES` on v1,
+    :data:`_OC_V2_CORE_TABLES` on v2) exist; individual checks still schema-probe their
+    own columns/JSON shapes and self-report. ``schema`` is the D1 generation resolver
+    result (``oc_schema``): ``"v2"`` when session_v2 + session_message are present,
+    ``"v1"`` when session is present, else ``None``. The ``migration`` table (ids are
+    timestamped strings; there is no ``user_version``) is read only to REPORT the newest
+    applied migration name, never parsed as an integer. A legacy install may instead
+    carry ``__drizzle_migrations``; either counts as a present migration ledger.
     """
-    present = [t for t in _OC_CORE_TABLES if _table_exists(cur, t)]
-    missing = [t for t in _OC_CORE_TABLES if t not in present]
+    schema = oc_schema(cur)
+    core = _OC_V2_CORE_TABLES if schema == "v2" else _OC_CORE_TABLES
+    present = [t for t in core if _table_exists(cur, t)]
+    missing = [t for t in core if t not in present]
     legacy = _table_exists(cur, "__drizzle_migrations")
 
     # Newest applied migration name (informational only), from whichever ledger exists.
@@ -16259,15 +16268,16 @@ def db_schema_fingerprint(cur) -> dict:
             continue
 
     if not present:
-        return {"recognized": False, "newest_id": newest_id, "missing": missing,
-                "_legacy": legacy,
+        return {"recognized": False, "schema": schema, "newest_id": newest_id,
+                "missing": missing, "_legacy": legacy,
                 "detail": "no OpenCode session tables found (unrecognized schema)"}
     if missing:
         # Some but not all core tables: recognize (checks self-probe the rest) but note it.
-        return {"recognized": True, "newest_id": newest_id, "missing": missing,
-                "_legacy": legacy,
+        return {"recognized": True, "schema": schema, "newest_id": newest_id,
+                "missing": missing, "_legacy": legacy,
                 "detail": f"partial schema; missing {', '.join(missing)}"}
-    return {"recognized": True, "newest_id": newest_id, "missing": [], "_legacy": legacy,
+    return {"recognized": True, "schema": schema, "newest_id": newest_id,
+            "missing": [], "_legacy": legacy,
             "detail": "core tables present"}
 
 
@@ -16290,11 +16300,12 @@ def _check_record(key, title, status, *, size_bytes=0, count=0, detail="",
 def check_schema(loc: dict, fp: dict | None) -> dict:
     """Check 0: report the OpenCode schema fingerprint (informational).
 
-    Surfaces which schema this DB is on so a degradation is self-explaining: the newest
-    applied migration name, whether the core tables are present, and whether the legacy
-    `__drizzle_migrations` ledger is present (a "this DB predates the current migration
-    table" signal from older OpenCode versions). INFO when recognized, WARN when the
-    schema is not recognized (so the DB checks that depend on it are trustworthy).
+    Surfaces which schema this DB is on so a degradation is self-explaining: the schema
+    generation (v1/v2, from the D1 resolver), the newest applied migration name, whether
+    the core tables are present, and whether the legacy `__drizzle_migrations` ledger is
+    present (a "this DB predates the current migration table" signal from older OpenCode
+    versions). INFO when recognized, WARN when the schema is not recognized (so the DB
+    checks that depend on it are trustworthy).
     """
     if fp is None:
         return _check_record("schema", "OpenCode schema", DOCTOR_SKIPPED,
@@ -16302,15 +16313,17 @@ def check_schema(loc: dict, fp: dict | None) -> dict:
     newest = fp.get("newest_id")
     legacy = " (legacy __drizzle_migrations ledger present)" if fp.get("_legacy") else ""
     migr = f"migration {newest}" if newest else "no named migration"
+    gen = {"v2": "OpenCode v2", "v1": "OpenCode v1"}.get(fp.get("schema") or "")
+    gen_label = f"{gen} schema" if gen else "schema generation unknown"
     if fp.get("recognized"):
         missing = fp.get("missing") or []
         if missing:
             return _check_record(
                 "schema", "OpenCode schema", DOCTOR_NOTICE,
-                detail=f"{fp.get('detail')}; {migr}{legacy}.")
+                detail=f"{gen_label}: {fp.get('detail')}; {migr}{legacy}.")
         return _check_record(
             "schema", "OpenCode schema", DOCTOR_INFO,
-            detail=f"recognized ({migr}){legacy}.")
+            detail=f"recognized: {gen_label} ({migr}){legacy}.")
     return _check_record(
         "schema", "OpenCode schema", DOCTOR_WARN,
         detail=f"{fp.get('detail')}; {migr}{legacy}. DB-internal checks not measured.")
