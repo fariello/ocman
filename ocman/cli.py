@@ -11587,7 +11587,8 @@ def db_find_session(session_id: str) -> tuple[str, str, str] | None:
     try:
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
-        cursor.execute("SELECT id, directory, project_id FROM session WHERE id = ?", (session_id,))
+        st = _session_table(cursor) or "session"
+        cursor.execute(f"SELECT id, directory, project_id FROM {st} WHERE id = ?", (session_id,))
         row = cursor.fetchone()
         if row:
             return row[0], row[1] or "", row[2] or ""
@@ -11608,7 +11609,8 @@ def db_session_title(session_id: str) -> str | None:
     try:
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
-        cursor.execute("SELECT title FROM session WHERE id = ?", (session_id,))
+        st = _session_table(cursor) or "session"
+        cursor.execute(f"SELECT title FROM {st} WHERE id = ?", (session_id,))
         row = cursor.fetchone()
         if row and row[0]:
             return str(row[0])
@@ -11633,14 +11635,16 @@ def db_session_last_activity(session_id: str) -> int | None:
     try:
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
-        cursor.execute("SELECT time_created, time_updated FROM session WHERE id = ?", (session_id,))
+        st = _session_table(cursor) or "session"
+        mt = _message_table(cursor) or "message"
+        cursor.execute(f"SELECT time_created, time_updated FROM {st} WHERE id = ?", (session_id,))
         s_row = cursor.fetchone()
         if not s_row:
             return None
         t_created, t_updated = s_row
         try:
             cursor.execute(
-                "SELECT MAX(COALESCE(time_updated, time_created)) FROM message WHERE session_id = ?",
+                f"SELECT MAX(COALESCE(time_updated, time_created)) FROM {mt} WHERE session_id = ?",
                 (session_id,),
             )
             m_row = cursor.fetchone()
@@ -11701,18 +11705,20 @@ def db_move_project_metadata(project_id: str, old_worktree: str, new_worktree: s
     try:
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
+        _require_schema(cursor, "project move")
         conn.execute("BEGIN TRANSACTION")
 
         # Update project table
         cursor.execute("UPDATE project SET worktree = ? WHERE id = ?", (new_worktree_abs, project_id))
 
         # Query all sessions belonging to the project
-        cursor.execute("SELECT id, directory FROM session WHERE project_id = ?", (project_id,))
+        st = _session_table(cursor) or "session"
+        cursor.execute(f"SELECT id, directory FROM {st} WHERE project_id = ?", (project_id,))
         sessions = cursor.fetchall()
         for s_id, s_dir in sessions:
             updated_dir = _rebased_dir(s_dir, old_worktree_abs, new_worktree_abs)
             if updated_dir is not None:
-                cursor.execute("UPDATE session SET directory = ? WHERE id = ?", (updated_dir, s_id))
+                cursor.execute(f"UPDATE {st} SET directory = ? WHERE id = ?", (updated_dir, s_id))
 
         conn.commit()
     except Exception as e:
@@ -11748,20 +11754,22 @@ def db_move_session_metadata(session_id: str, old_dir: str, new_dir: str) -> Non
     try:
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
+        _require_schema(cursor, "session move")
         conn.execute("BEGIN TRANSACTION")
 
+        st = _session_table(cursor) or "session"
         # Update the target session itself
-        cursor.execute("UPDATE session SET directory = ? WHERE id = ?", (new_dir_abs, session_id))
+        cursor.execute(f"UPDATE {st} SET directory = ? WHERE id = ?", (new_dir_abs, session_id))
 
         # Query all sessions to find ones nested under old_dir_abs
-        cursor.execute("SELECT id, directory FROM session")
+        cursor.execute(f"SELECT id, directory FROM {st}")
         all_sessions = cursor.fetchall()
         for s_id, s_dir in all_sessions:
             if s_id == session_id:
                 continue
             updated_dir = _rebased_dir(s_dir, old_dir_abs, new_dir_abs)
             if updated_dir is not None:
-                cursor.execute("UPDATE session SET directory = ? WHERE id = ?", (updated_dir, s_id))
+                cursor.execute(f"UPDATE {st} SET directory = ? WHERE id = ?", (updated_dir, s_id))
 
         conn.commit()
     except Exception as e:
@@ -11798,14 +11806,16 @@ def db_rename_session(session_id: str, new_title: str) -> str:
     try:
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
+        _require_schema(cursor, "rename session")
         conn.execute("BEGIN TRANSACTION")
-        cursor.execute("SELECT title FROM session WHERE id = ?", (session_id,))
+        st = _session_table(cursor) or "session"
+        cursor.execute(f"SELECT title FROM {st} WHERE id = ?", (session_id,))
         row = cursor.fetchone()
         if row is None:
             conn.rollback()
             raise RecoveryError(f"Session not found: {session_id}")
         old_title = row[0] or ""
-        cursor.execute("UPDATE session SET title = ? WHERE id = ?", (new_title, session_id))
+        cursor.execute(f"UPDATE {st} SET title = ? WHERE id = ?", (new_title, session_id))
         conn.commit()
         return old_title
     except RecoveryError:
@@ -11845,6 +11855,7 @@ def db_rebase_paths(old_prefix: str, new_prefix: str, *, while_running: bool = F
     try:
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
+        _require_schema(cursor, "rebase paths")
         conn.execute("BEGIN TRANSACTION")
 
         # Update project worktrees
@@ -11857,12 +11868,13 @@ def db_rebase_paths(old_prefix: str, new_prefix: str, *, while_running: bool = F
                 stats["projects_updated"] += 1
 
         # Update session directories
-        cursor.execute("SELECT id, directory FROM session")
+        st = _session_table(cursor) or "session"
+        cursor.execute(f"SELECT id, directory FROM {st}")
         sessions = cursor.fetchall()
         for s_id, s_dir in sessions:
             updated_dir = _rebased_dir(s_dir, old_prefix_abs, new_prefix_abs)
             if updated_dir is not None:
-                cursor.execute("UPDATE session SET directory = ? WHERE id = ?", (updated_dir, s_id))
+                cursor.execute(f"UPDATE {st} SET directory = ? WHERE id = ?", (updated_dir, s_id))
                 stats["sessions_updated"] += 1
 
         conn.commit()
@@ -11891,13 +11903,13 @@ def db_get_session_subtree(session_id: str) -> list[str]:
     try:
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
-        
+        tbl = _session_table(cursor) or "session"
         # Recursive CTE to find all descendant sessions
-        cursor.execute("""
+        cursor.execute(f"""
             WITH RECURSIVE session_tree(id) AS (
-                SELECT id FROM session WHERE id = ?
+                SELECT id FROM {tbl} WHERE id = ?
                 UNION
-                SELECT s.id FROM session s JOIN session_tree st ON s.parent_id = st.id
+                SELECT s.id FROM {tbl} s JOIN session_tree stree ON s.parent_id = stree.id
             )
             SELECT id FROM session_tree;
         """, (session_id,))
@@ -12032,9 +12044,10 @@ def bundle_session_data(session_id: str, bundle_path: Path, progress_callback=No
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
-        cursor.execute("""
+        st = _session_table(cursor) or "session"
+        cursor.execute(f"""
             SELECT p.id, p.name, p.worktree FROM project p
-            JOIN session s ON s.project_id = p.id
+            JOIN {st} s ON s.project_id = p.id
             WHERE s.id = ?
         """, (session_id,))
         proj_row = cursor.fetchone()
@@ -12089,7 +12102,8 @@ def bundle_project_data(project_id: str, bundle_path: Path, progress_callback=No
             raise RecoveryError(f"Project {project_id} not found.")
         proj_meta = dict(proj_row)
 
-        cursor.execute("SELECT id FROM session WHERE project_id = ?", (project_id,))
+        st = _session_table(cursor) or "session"
+        cursor.execute(f"SELECT id FROM {st} WHERE project_id = ?", (project_id,))
         session_ids = [r[0] for r in cursor.fetchall()]
     except RecoveryError:
         raise
@@ -12583,12 +12597,14 @@ def extract_and_import_project(
     try:
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
+        _require_schema(cursor, "import project bundle")
 
         # Axis B: do any session ids collide?
         collision = False
         if all_ids:
+            st = _session_table(cursor) or "session"
             placeholders = ",".join("?" for _ in all_ids)
-            cursor.execute(f"SELECT id FROM session WHERE id IN ({placeholders})", all_ids)
+            cursor.execute(f"SELECT id FROM {st} WHERE id IN ({placeholders})", all_ids)
             collision = bool(cursor.fetchall())
         id_map = {sid: (f"ses_{uuid.uuid4().hex}" if collision else sid) for sid in all_ids}
 
@@ -18868,7 +18884,8 @@ def _run_main() -> None:
                     if sqlite3 and OPENCODE_DB_PATH.exists():
                         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
                         cursor = conn.cursor()
-                        cursor.execute("SELECT project_id, directory FROM session WHERE id = ?", (resolved["id"],))
+                        st = _session_table(cursor) or "session"
+                        cursor.execute(f"SELECT project_id, directory FROM {st} WHERE id = ?", (resolved["id"],))
                         row = cursor.fetchone()
                         if row:
                             _project_id = row[0]

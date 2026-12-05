@@ -15,6 +15,10 @@ Each test maps to a projectmem issue (see
   ``clean-orphans``, which would delete them).
 - F7 -> P0: destructive paths must fail closed with a clear schema error on
   an unrecognized database.
+- F9 -> P1.3: the move/rename/rebase family and session-subtree discovery
+  still read/write the frozen legacy ``session``/``message`` tables, so on v2
+  they miss live sessions (lookup "not found", bundle "Session not found") or
+  silently rewrite frozen v1 leftovers instead of the live v2 rows.
 """
 
 import argparse
@@ -284,5 +288,113 @@ def test_f7_delete_fails_closed_on_unrecognized_schema(tmp_path, monkeypatch):
     monkeypatch.setattr(ocman.cli, "OPENCODE_DB_PATH", db_path)
     with pytest.raises(RecoveryError) as exc_info:
         ocman.db_delete_session_recursive("ses_missing", True, True, 0)
+    assert re.search(r"unrecognized|schema", str(exc_info.value), re.IGNORECASE), \
+        f"unclear fail-closed error: {exc_info.value}"
+
+
+# --- F9: move/rename/rebase + subtree discovery on v2 (P1.3) -----------------
+
+def _resolved(p: str) -> str:
+    """The production move/rebase code resolves paths with Path.resolve(), which
+    on Windows turns "/x" into "<cwd-drive>:\\x". Tests compare stored values
+    against the same resolution so the assertions stay platform-neutral."""
+    return str(Path(p).expanduser().resolve())
+
+
+def test_f9_find_title_last_activity_use_v2_tables(v2_db):
+    """Point lookups must resolve LIVE v2 sessions, not the frozen legacy
+    table (old code: every live session "not found", breaking pending drain,
+    ``session move``, and running-process attribution)."""
+    found = ocman.db_find_session("ses_v2_new")
+    assert found is not None, "live v2 session not found by db_find_session"
+    assert found[0] == "ses_v2_new"
+    assert ocman.db_session_title("ses_v2_new") == "New v2 session"
+    last = ocman.db_session_last_activity("ses_v2_new")
+    assert last is not None and last > 0
+    # A frozen v1 leftover is not a live v2 session.
+    assert ocman.db_find_session("ses_v1_frozen") is None
+
+
+def test_f9_rename_session_updates_v2_table(v2_db):
+    old = ocman.db_rename_session("ses_v2_new", "Renamed v2 session")
+    assert old == "New v2 session"
+    conn = sqlite3.connect(str(v2_db))
+    try:
+        v2_title = conn.execute(
+            "SELECT title FROM session_v2 WHERE id = 'ses_v2_new'").fetchone()[0]
+        frozen_title = conn.execute(
+            "SELECT title FROM session WHERE id = 'ses_v1_frozen'").fetchone()[0]
+    finally:
+        conn.close()
+    assert v2_title == "Renamed v2 session"
+    assert frozen_title == "Frozen v1 session"  # frozen leftovers untouched
+    with pytest.raises(RecoveryError):
+        ocman.db_rename_session("ses_does_not_exist", "x")
+
+
+def test_f9_move_session_metadata_updates_v2_table(v2_db):
+    ocman.db_move_session_metadata("ses_v2_new", "/home/me/proj", "/new/place")
+    conn = sqlite3.connect(str(v2_db))
+    try:
+        v2_dirs = dict(conn.execute("SELECT id, directory FROM session_v2"))
+        frozen_dirs = dict(conn.execute("SELECT id, directory FROM session"))
+    finally:
+        conn.close()
+    assert v2_dirs == {
+        "ses_v2_old": _resolved("/new/place"),
+        "ses_v2_child": _resolved("/new/place"),
+        "ses_v2_new": _resolved("/new/place"),
+    }
+    assert frozen_dirs == {"ses_v1_frozen": "/home/me/proj"}
+
+
+def test_f9_move_project_metadata_updates_v2_table(v2_db):
+    ocman.db_move_project_metadata("proj_v2", "/home/me/proj", "/moved/proj")
+    conn = sqlite3.connect(str(v2_db))
+    try:
+        worktree = conn.execute(
+            "SELECT worktree FROM project WHERE id = 'proj_v2'").fetchone()[0]
+        v2_dirs = dict(conn.execute("SELECT id, directory FROM session_v2"))
+        frozen_dirs = dict(conn.execute("SELECT id, directory FROM session"))
+    finally:
+        conn.close()
+    assert worktree == _resolved("/moved/proj")
+    assert set(v2_dirs.values()) == {_resolved("/moved/proj")}
+    assert frozen_dirs == {"ses_v1_frozen": "/home/me/proj"}
+
+
+def test_f9_rebase_paths_updates_v2_sessions(v2_db):
+    stats = ocman.db_rebase_paths("/home/me/proj", "/elsewhere", while_running=True)
+    assert stats["projects_updated"] == 1
+    assert stats["sessions_updated"] == 3, \
+        "rebase must count/update live v2 sessions only, not frozen leftovers"
+    conn = sqlite3.connect(str(v2_db))
+    try:
+        v2_dirs = dict(conn.execute("SELECT id, directory FROM session_v2"))
+        frozen_dirs = dict(conn.execute("SELECT id, directory FROM session"))
+    finally:
+        conn.close()
+    assert set(v2_dirs.values()) == {_resolved("/elsewhere")}
+    assert frozen_dirs == {"ses_v1_frozen": "/home/me/proj"}
+
+
+def test_f9_subtree_and_bundle_discovery_use_v2_table(v2_db, tmp_path, monkeypatch):
+    subtree = ocman.db_get_session_subtree("ses_v2_old")
+    assert set(subtree) == {"ses_v2_old", "ses_v2_child"}
+    # bundle_session_data must find the v2 session (old code: "Session not
+    # found" because the subtree CTE reads the frozen legacy table).
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    monkeypatch.setattr(ocman.cli, "OPENCODE_STORAGE_DIR", storage)
+    bundle = tmp_path / "ses_v2_old.ocbox"
+    ocman.bundle_session_data("ses_v2_old", bundle)
+    assert bundle.exists() and bundle.stat().st_size > 0
+
+
+def test_f9_rename_fail_closed_on_unrecognized_schema(tmp_path, monkeypatch):
+    db_path = _make_unrecognized_db(tmp_path)
+    monkeypatch.setattr(ocman.cli, "OPENCODE_DB_PATH", db_path)
+    with pytest.raises(RecoveryError) as exc_info:
+        ocman.db_rename_session("ses_x", "t")
     assert re.search(r"unrecognized|schema", str(exc_info.value), re.IGNORECASE), \
         f"unclear fail-closed error: {exc_info.value}"
