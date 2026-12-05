@@ -511,6 +511,28 @@ def _session_table(cur) -> str | None:
     return None
 
 
+def _message_table(cur) -> str | None:
+    """The live message table for the detected schema (``session_message`` on
+    v2, ``message`` on v1), or None when the schema is unrecognized."""
+    schema = oc_schema(cur)
+    if schema == "v2":
+        return "session_message"
+    if schema == "v1":
+        return "message"
+    return None
+
+
+def _part_table(cur) -> str | None:
+    """The live part table for the detected schema (``session_part`` on v2,
+    ``part`` on v1), or None when the schema is unrecognized."""
+    schema = oc_schema(cur)
+    if schema == "v2":
+        return "session_part"
+    if schema == "v1":
+        return "part"
+    return None
+
+
 def _require_schema(cur, op: str) -> str:
     """Fail closed for destructive operations: raise a clear ``RecoveryError``
     when the database schema is unrecognized. Call this BEFORE starting any
@@ -4506,6 +4528,11 @@ def db_list_projects(include_empty: bool = False) -> list[dict[str, Any]]:
         try:
             conn = sqlite3.connect(str(OPENCODE_DB_PATH))
             cursor = conn.cursor()
+            # Schema-aware (D1): join the LIVE session table (session_v2 on v2),
+            # never the frozen legacy leftovers.
+            st = _session_table(cursor)
+            if st is None:
+                return []
             having_clause = "" if include_empty else "HAVING session_count > 0"
             cursor.execute(f"""
                 SELECT p.id, p.worktree, p.name, COUNT(s.id) as session_count,
@@ -4515,7 +4542,7 @@ def db_list_projects(include_empty: bool = False) -> list[dict[str, Any]]:
                        COALESCE(SUM(s.tokens_output), 0) as tokens_output,
                        COALESCE(SUM(s.tokens_cache_read), 0) as tokens_cache_read
                 FROM project p
-                LEFT JOIN session s ON s.project_id = p.id
+                LEFT JOIN {st} s ON s.project_id = p.id
                 GROUP BY p.id
                 {having_clause}
                 ORDER BY last_updated DESC
@@ -4560,24 +4587,28 @@ def db_list_sessions(project_id: str | None = None) -> list[dict[str, Any]]:
         try:
             conn = sqlite3.connect(str(OPENCODE_DB_PATH))
             cursor = conn.cursor()
+            # Schema-aware (D1): read the LIVE session table (session_v2 on v2).
+            st = _session_table(cursor)
+            if st is None:
+                return []
             if project_id:
-                cursor.execute("""
+                cursor.execute(f"""
                     SELECT s.id, s.title, s.time_created, s.time_updated, s.directory,
                            s.cost, s.tokens_input, s.tokens_output, s.tokens_cache_read,
                            s.summary_additions, s.summary_deletions, s.summary_files,
                            s.slug, s.model, s.agent, p.worktree, s.parent_id
-                    FROM session s
+                    FROM {st} s
                     LEFT JOIN project p ON p.id = s.project_id
                     WHERE s.project_id = ?
                     ORDER BY s.time_updated DESC
                 """, (project_id,))
             else:
-                cursor.execute("""
+                cursor.execute(f"""
                     SELECT s.id, s.title, s.time_created, s.time_updated, s.directory,
                            s.cost, s.tokens_input, s.tokens_output, s.tokens_cache_read,
                            s.summary_additions, s.summary_deletions, s.summary_files,
                            s.slug, s.model, s.agent, p.worktree, s.parent_id
-                    FROM session s
+                    FROM {st} s
                     LEFT JOIN project p ON p.id = s.project_id
                     ORDER BY s.time_updated DESC
                 """)
@@ -4631,35 +4662,47 @@ def db_get_session_stats() -> dict[str, dict[str, Any]]:
         cursor = conn.cursor()
 
         # Query messages and user interactions.
-        # Fallback cascade: json_extract -> LIKE -> COUNT-only.
+        # Schema-aware (D5): on v2 the role is the session_message.type COLUMN;
+        # on v1 it is json_extract(data.role) with a LIKE / COUNT-only fallback.
+        msg_table = _message_table(cursor)
         msg_rows = []
         has_interactions = True
-        try:
-            cursor.execute("""
-                SELECT session_id, COUNT(*), SUM(CASE WHEN json_extract(data, '$.role') = 'user' THEN 1 ELSE 0 END)
-                FROM message
+        if msg_table is None:
+            pass
+        elif oc_schema(cursor) == "v2":
+            cursor.execute(f"""
+                SELECT session_id, COUNT(*), SUM(CASE WHEN type = 'user' THEN 1 ELSE 0 END)
+                FROM {msg_table}
                 GROUP BY session_id
             """)
             msg_rows = cursor.fetchall()
-        except sqlite3.OperationalError:
+        else:
             try:
-                cursor.execute("""
-                    SELECT session_id, COUNT(*), SUM(CASE WHEN data LIKE '%"role":"user"%' THEN 1 ELSE 0 END)
-                    FROM message
+                cursor.execute(f"""
+                    SELECT session_id, COUNT(*), SUM(CASE WHEN json_extract(data, '$.role') = 'user' THEN 1 ELSE 0 END)
+                    FROM {msg_table}
                     GROUP BY session_id
                 """)
                 msg_rows = cursor.fetchall()
             except sqlite3.OperationalError:
-                has_interactions = False
                 try:
-                    cursor.execute("""
-                        SELECT session_id, COUNT(*)
-                        FROM message
+                    cursor.execute(f"""
+                        SELECT session_id, COUNT(*), SUM(CASE WHEN data LIKE '%"role":"user"%' THEN 1 ELSE 0 END)
+                        FROM {msg_table}
                         GROUP BY session_id
                     """)
-                    msg_rows = [(row[0], row[1], None) for row in cursor.fetchall()]
+                    msg_rows = cursor.fetchall()
                 except sqlite3.OperationalError:
-                    pass
+                    has_interactions = False
+                    try:
+                        cursor.execute(f"""
+                            SELECT session_id, COUNT(*)
+                            FROM {msg_table}
+                            GROUP BY session_id
+                        """)
+                        msg_rows = [(row[0], row[1], None) for row in cursor.fetchall()]
+                    except sqlite3.OperationalError:
+                        pass
 
         for row in msg_rows:
             if not row or not row[0]:
@@ -4674,25 +4717,27 @@ def db_get_session_stats() -> dict[str, dict[str, Any]]:
                 "has_interactions": has_interactions
             }
 
-        # Query parts.
+        # Query parts (schema-aware: session_part on v2, part on v1).
+        pt_table = _part_table(cursor)
         try:
-            cursor.execute("""
-                SELECT session_id, COUNT(*)
-                FROM part
-                GROUP BY session_id
-            """)
-            for sid, part_cnt in cursor.fetchall():
-                if not sid:
-                    continue
-                if sid not in stats:
-                    stats[sid] = {
-                        "msgs": 0,
-                        "interactions": 0,
-                        "parts": part_cnt,
-                        "has_interactions": False
-                    }
-                else:
-                    stats[sid]["parts"] = part_cnt
+            if pt_table is not None:
+                cursor.execute(f"""
+                    SELECT session_id, COUNT(*)
+                    FROM {pt_table}
+                    GROUP BY session_id
+                """)
+                for sid, part_cnt in cursor.fetchall():
+                    if not sid:
+                        continue
+                    if sid not in stats:
+                        stats[sid] = {
+                            "msgs": 0,
+                            "interactions": 0,
+                            "parts": part_cnt,
+                            "has_interactions": False
+                        }
+                    else:
+                        stats[sid]["parts"] = part_cnt
         except sqlite3.OperationalError:
             pass
 
@@ -4728,12 +4773,16 @@ def db_list_sessions_under_dir(directory: str) -> list[dict[str, Any]]:
         # Exact directory, or a subdirectory (prefix + "/"). Escape LIKE wildcards
         # in the prefix so paths containing % or _ do not misbehave.
         like_prefix = d.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "/%"
-        cursor.execute("""
+        # Schema-aware (D1): the LIVE session table (session_v2 on v2).
+        st = _session_table(cursor)
+        if st is None:
+            return []
+        cursor.execute(f"""
             SELECT s.id, s.title, s.time_created, s.time_updated, s.directory,
                    s.cost, s.tokens_input, s.tokens_output, s.tokens_cache_read,
                    s.summary_additions, s.summary_deletions, s.summary_files,
                    s.slug, s.model, s.agent, p.worktree, s.parent_id
-            FROM session s
+            FROM {st} s
             LEFT JOIN project p ON p.id = s.project_id
             WHERE s.directory = ? OR s.directory LIKE ? ESCAPE '\\'
             ORDER BY s.time_updated DESC
@@ -4904,22 +4953,29 @@ def db_search_sessions(
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
 
+        # Schema-aware (D1): search the LIVE tables (session_part/session_v2 on
+        # v2), not the frozen legacy ones.
+        pt_table = _part_table(cursor)
+        st_table = _session_table(cursor)
+        if pt_table is None or st_table is None:
+            return []
+
         # 1) Find candidate session IDs whose message content matches.
         if project_id:
             cursor.execute(
-                """
+                f"""
                 SELECT DISTINCT pt.session_id
-                FROM part pt
-                JOIN session s ON s.id = pt.session_id
+                FROM {pt_table} pt
+                JOIN {st_table} s ON s.id = pt.session_id
                 WHERE s.project_id = ? AND pt.data LIKE ? COLLATE NOCASE
                 """,
                 (project_id, like),
             )
         else:
             cursor.execute(
-                """
+                f"""
                 SELECT DISTINCT session_id
-                FROM part
+                FROM {pt_table}
                 WHERE data LIKE ? COLLATE NOCASE
                 """,
                 (like,),
@@ -4929,12 +4985,12 @@ def db_search_sessions(
         # 2) Find sessions whose title matches (scoped to project if given).
         if project_id:
             cursor.execute(
-                "SELECT id FROM session WHERE project_id = ? AND title LIKE ? COLLATE NOCASE",
+                f"SELECT id FROM {st_table} WHERE project_id = ? AND title LIKE ? COLLATE NOCASE",
                 (project_id, like),
             )
         else:
             cursor.execute(
-                "SELECT id FROM session WHERE title LIKE ? COLLATE NOCASE",
+                f"SELECT id FROM {st_table} WHERE title LIKE ? COLLATE NOCASE",
                 (like,),
             )
         title_ids = {row[0] for row in cursor.fetchall()}
@@ -4957,7 +5013,7 @@ def db_search_sessions(
                    s.cost, s.tokens_input, s.tokens_output, s.tokens_cache_read,
                    s.summary_additions, s.summary_deletions, s.summary_files,
                    s.slug, s.model, s.agent, p.worktree, s.parent_id
-            FROM session s
+            FROM {st_table} s
             LEFT JOIN project p ON p.id = s.project_id
             WHERE s.id IN ({placeholders})
             ORDER BY s.time_updated DESC
@@ -4976,11 +5032,14 @@ def db_search_sessions(
             if match_where == "content":
                 # Walk this session's matching parts (oldest first), collecting
                 # matching lines up to the per-session cap and counting the rest.
+                # v2: parts have no id; order by ordinal (D6). v1: creation time.
+                order = "ordinal ASC, time_created ASC" if pt_table == "session_part" \
+                    else "time_created ASC"
                 cursor.execute(
-                    """
-                    SELECT data FROM part
+                    f"""
+                    SELECT data FROM {pt_table}
                     WHERE session_id = ? AND data LIKE ? COLLATE NOCASE
-                    ORDER BY time_created ASC
+                    ORDER BY {order}
                     """,
                     (sid, like),
                 )
@@ -15169,12 +15228,18 @@ def _per_project_disk_usage(sqlite3, db_path: Path, storage_dir: Path) -> list[d
             proj_meta = {row[0]: (row[1], row[2]) for row in cursor.fetchall()}
         except Exception:
             proj_meta = {}
+        # Schema-aware (D1): per-project session/message counts come from the
+        # LIVE tables (session_v2/session_message on v2).
+        st = _session_table(cursor)
+        mt = _message_table(cursor)
+        if st is None or mt is None:
+            return []
         # Per-project session ids + aggregate token/cost counts.
         cursor.execute(
-            "SELECT project_id, id, "
-            "COALESCE(tokens_input,0), COALESCE(tokens_output,0), "
-            "COALESCE(tokens_cache_read,0), COALESCE(cost,0.0) "
-            "FROM session"
+            f"SELECT project_id, id, "
+            f"COALESCE(tokens_input,0), COALESCE(tokens_output,0), "
+            f"COALESCE(tokens_cache_read,0), COALESCE(cost,0.0) "
+            f"FROM {st}"
         )
         sessions_by_project: dict[str, list[str]] = {}
         tokens_by_project: dict[str, int] = {}
@@ -15194,8 +15259,8 @@ def _per_project_disk_usage(sqlite3, db_path: Path, storage_dir: Path) -> list[d
         msg_by_project: dict[str, int] = {}
         try:
             cursor.execute(
-                "SELECT s.project_id, COUNT(*) FROM message m "
-                "JOIN session s ON m.session_id = s.id GROUP BY s.project_id"
+                f"SELECT s.project_id, COUNT(*) FROM {mt} m "
+                f"JOIN {st} s ON m.session_id = s.id GROUP BY s.project_id"
             )
             for pid, cnt in cursor.fetchall():
                 msg_by_project[pid or "(no project)"] = cnt or 0
@@ -15298,15 +15363,24 @@ def db_show_info(args) -> None:
             except Exception:
                 projects_count = 0
 
+            # Schema-aware (D1): all session/message stats read the LIVE tables
+            # (session_v2/session_message on v2), never the frozen legacy ones.
+            st = _session_table(cursor)
+            mt = _message_table(cursor)
+            if st is None:
+                st = "session"  # legacy fallback keeps the old error paths
+            if mt is None:
+                mt = "message"
+
             # Session count breakdown
             try:
-                cursor.execute("SELECT COUNT(*) FROM session;")
+                cursor.execute(f"SELECT COUNT(*) FROM {st};")
                 sessions_count = cursor.fetchone()[0]
             except Exception:
                 sessions_count = 0
 
             try:
-                cursor.execute("SELECT COUNT(*) FROM session WHERE parent_id IS NULL OR parent_id = '';")
+                cursor.execute(f"SELECT COUNT(*) FROM {st} WHERE parent_id IS NULL OR parent_id = '';")
                 root_sessions = cursor.fetchone()[0]
             except Exception:
                 root_sessions = 0
@@ -15315,14 +15389,14 @@ def db_show_info(args) -> None:
 
             # Messages count
             try:
-                cursor.execute("SELECT COUNT(*) FROM message;")
+                cursor.execute(f"SELECT COUNT(*) FROM {mt};")
                 messages_count = cursor.fetchone()[0]
             except Exception:
                 messages_count = 0
 
             # Time range
             try:
-                cursor.execute("SELECT MIN(time_created), MAX(time_created) FROM session;")
+                cursor.execute(f"SELECT MIN(time_created), MAX(time_created) FROM {st};")
                 min_t, max_t = cursor.fetchone()
                 if min_t:
                     oldest_str = datetime.fromtimestamp(min_t / 1000.0).strftime('%Y-%m-%d %H:%M:%S')
@@ -15338,7 +15412,7 @@ def db_show_info(args) -> None:
 
             # Cost and tokens
             try:
-                cursor.execute("SELECT SUM(cost), SUM(tokens_input), SUM(tokens_output) FROM session;")
+                cursor.execute(f"SELECT SUM(cost), SUM(tokens_input), SUM(tokens_output) FROM {st};")
                 total_cost, total_tokens_in, total_tokens_out = cursor.fetchone()
                 total_cost = total_cost or 0.0
                 total_tokens_in = total_tokens_in or 0
@@ -15351,12 +15425,12 @@ def db_show_info(args) -> None:
             # Top models
             try:
                 cursor.execute(
-                    "SELECT model, COUNT(*) as count "
-                    "FROM session "
-                    "WHERE model IS NOT NULL AND model != '' "
-                    "GROUP BY model "
-                    "ORDER BY count DESC "
-                    "LIMIT ?;",
+                    f"SELECT model, COUNT(*) as count "
+                    f"FROM {st} "
+                    f"WHERE model IS NOT NULL AND model != '' "
+                    f"GROUP BY model "
+                    f"ORDER BY count DESC "
+                    f"LIMIT ?;",
                     (DB_INFO_TOP_MODELS,),
                 )
                 top_models = []
@@ -16846,15 +16920,18 @@ def _part_compacted_stats(cur, retention_days: float | None = None, *, fast: boo
     than the window. ``fast`` skips the output-byte SUM (returns size 0). Returns
     (None, None, None) when the schema is unrecognized.
     """
-    if not _table_exists(cur, "part"):
+    # Schema-aware (D1): the live part table is session_part on v2 (its JSON
+    # data shape is identical, so the same marker queries work).
+    pt = _part_table(cur)
+    if pt is None or not _table_exists(cur, pt):
         return (None, None, None)
-    cols = _table_columns(cur, "part")
+    cols = _table_columns(cur, pt)
     if "data" not in cols:
         return (None, None, None)
     # Any part carrying the compaction marker?
     try:
-        cur.execute("""
-            SELECT COUNT(*) FROM part
+        cur.execute(f"""
+            SELECT COUNT(*) FROM {pt}
             WHERE json_extract(data,'$.type') = 'tool'
               AND json_extract(data,'$.state.status') = 'completed'
               AND json_extract(data,'$.state.time.compacted') IS NOT NULL
@@ -16874,7 +16951,7 @@ def _part_compacted_stats(cur, retention_days: float | None = None, *, fast: boo
     try:
         cur.execute(f"""
             SELECT COUNT(*), SUM(length(COALESCE(json_extract(data,'$.state.output'),'')))
-            FROM part
+            FROM {pt}
             WHERE json_extract(data,'$.type') = 'tool'
               AND json_extract(data,'$.state.status') = 'completed'
               AND json_extract(data,'$.state.time.compacted') IS NOT NULL
@@ -16983,17 +17060,31 @@ def check_orphan_rows(loc: dict, cur) -> dict:
 
 
 def check_orphan_diff_files(loc: dict, cur) -> dict:
-    """Check 6: session-diff *.json on disk with no matching session row."""
+    """Check 6: session-diff *.json on disk with no matching session row.
+
+    Schema-aware (D7): the diff file ids are compared against the UNION of all
+    existing session tables (on v2 the live ``session_v2`` plus any frozen
+    legacy leftovers, so migration-era diff files are not false-flagged). On a
+    v2 database the session_diff sidecar is unused by OpenCode, so an absent
+    directory is reported as an honest skip, not a check failure.
+    """
     storage_dir = loc.get("storage_dir")
     if storage_dir is None or not Path(storage_dir).exists():
+        if oc_schema(cur) == "v2":
+            return _check_record("orphan_diff_files", "Orphaned session-diff files",
+                                 DOCTOR_SKIPPED,
+                                 detail="v2: session_diff storage unused (no such directory); nothing to check.")
         return _check_record("orphan_diff_files", "Orphaned session-diff files",
                              DOCTOR_SKIPPED, detail="no session_diff storage dir.")
-    if not _table_exists(cur, "session"):
+    session_tables = [t for t in _SESSION_TABLES if _table_exists(cur, t)]
+    if not session_tables:
         return _check_record("orphan_diff_files", "Orphaned session-diff files",
                              DOCTOR_UNKNOWN, detail="no session table to compare against.")
+    valid = set()
     try:
-        cur.execute("SELECT id FROM session")
-        valid = {row[0] for row in cur.fetchall()}
+        for st in session_tables:
+            cur.execute(f"SELECT id FROM {st}")
+            valid.update(row[0] for row in cur.fetchall())
     except Exception as e:
         return _check_record("orphan_diff_files", "Orphaned session-diff files",
                              DOCTOR_UNKNOWN, detail=f"could not read sessions: {e}")
@@ -17020,15 +17111,20 @@ def check_orphan_diff_files(loc: dict, cur) -> dict:
 
 
 def check_old_sessions(loc: dict, cur, retention_days: float) -> dict:
-    """Check 7: root sessions older than the retention window + their diff-file bytes."""
-    if not _table_exists(cur, "session"):
+    """Check 7: root sessions older than the retention window + their diff-file bytes.
+
+    Schema-aware (D1): counts the LIVE session table (``session_v2`` on v2),
+    so the retention advice matches what ``db clean`` would actually prune.
+    """
+    st = _session_table(cur)
+    if st is None:
         return _check_record("old_sessions", "Old sessions", DOCTOR_SKIPPED,
                              detail="no session table.")
     import time as _t
     cutoff_ms = int(_t.time() * 1000 - float(retention_days) * 86400000)
     try:
-        cur.execute("""
-            SELECT id FROM session
+        cur.execute(f"""
+            SELECT id FROM {st}
             WHERE (parent_id IS NULL OR parent_id = '') AND time_created < ?
         """, (cutoff_ms,))
         old_ids = [row[0] for row in cur.fetchall()]
@@ -17713,9 +17809,16 @@ def reclaim_parts(loc: dict, *, dry_run: bool, while_running: bool, assume_yes: 
     try:
         conn = sqlite3.connect(str(db_path))
         cur = conn.cursor()
+        # Schema-aware (D1): update the LIVE part table (session_part on v2).
+        pt = _part_table(cur)
+        if pt is None:
+            raise RecoveryError(
+                "--reclaim-parts: unrecognized OpenCode database schema "
+                "(no live part table); nothing was written."
+            )
         cur.execute("BEGIN TRANSACTION")
-        cur.execute("""
-            UPDATE part
+        cur.execute(f"""
+            UPDATE {pt}
             SET data = json_set(data, '$.state.output', '')
             WHERE json_extract(data,'$.type') = 'tool'
               AND json_extract(data,'$.state.status') = 'completed'
