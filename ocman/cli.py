@@ -445,6 +445,165 @@ PROJECT_RELATIONAL_TABLES: list[tuple[str, str]] = [
     ("workspace", "project_id"),
 ]
 
+# --- schema-generation detection (v1 vs v2) -----------------------------------
+#
+# OpenCode v2 moved live session data to session_v2/session_message/
+# session_part/session_inbox; the v1 session/message/part tables remain only
+# as frozen migration leftovers (their rows stop changing at migration time).
+# v2 also DROPPED the v1-only session_input/session_context_epoch tables (the
+# absence of session_input is what used to crash every SESSION_RELATIONAL_TABLES
+# iteration). Detection is presence-based and checked v2-FIRST, because a
+# migrated v2 database still carries the frozen v1 `session` table, so a
+# v1-first check would misclassify it.
+#
+# `oc_schema` is the single source of truth for "which session table is live";
+# read/delete/clean paths route through it (or the helpers below) instead of
+# hardcoding `session`. Detection is per-call (no caching): the DB can be
+# migrated by OpenCode between two ocman invocations.
+
+_SESSION_TABLES = ("session", "session_v2")
+
+# v2 live session-lifecycle tables, as (table, session-id-column). session_v2,
+# session_part and session_inbox are v2 tables absent from the v1-era
+# SESSION_RELATIONAL_TABLES list; event/event_sequence are shared by both
+# generations (event_sequence.aggregate_id holds the session id by convention).
+_V2_SESSION_TABLES: list[tuple[str, str]] = [
+    ("session_v2", "id"),
+    ("session_message", "session_id"),
+    ("session_part", "session_id"),
+    ("session_inbox", "session_id"),
+    ("event", "aggregate_id"),
+    ("event_sequence", "aggregate_id"),
+]
+
+# FOREIGN KEY (col) REFERENCES parent(pcol) as OpenCode writes it in DDL
+# (both backtick-quoted and plain identifier styles).
+_FK_REF_RE = re.compile(
+    r"FOREIGN\s+KEY\s*\(\s*`?(\w+)`?\s*\)\s*"
+    r"REFERENCES\s+`?(\w+)`?\s*\(\s*`?(\w+)`?",
+    re.IGNORECASE,
+)
+
+
+def oc_schema(cur) -> str | None:
+    """Detect the schema generation of the OpenCode database behind ``cur``.
+
+    Returns ``"v2"`` when the live v2 tables (``session_v2`` +
+    ``session_message``) are present, ``"v1"`` when the legacy ``session``
+    table is present, and ``None`` when neither shape is recognizable.
+    """
+    if _table_exists(cur, "session_v2") and _table_exists(cur, "session_message"):
+        return "v2"
+    if _table_exists(cur, "session"):
+        return "v1"
+    return None
+
+
+def _session_table(cur) -> str | None:
+    """The live session table for the detected schema (``session_v2`` on v2,
+    ``session`` on v1), or None when the schema is unrecognized. The session
+    primary key is ``id`` on both generations."""
+    schema = oc_schema(cur)
+    if schema == "v2":
+        return "session_v2"
+    if schema == "v1":
+        return "session"
+    return None
+
+
+def _require_schema(cur, op: str) -> str:
+    """Fail closed for destructive operations: raise a clear ``RecoveryError``
+    when the database schema is unrecognized. Call this BEFORE starting any
+    transaction so nothing is written on an unknown shape.
+
+    Returns the detected schema (``"v1"`` or ``"v2"``).
+    """
+    schema = oc_schema(cur)
+    if schema is None:
+        raise RecoveryError(
+            f"{op}: unrecognized OpenCode database schema. Expected a v2 layout "
+            f"(session_v2 + session_message) or a v1 layout (session). "
+            f"No changes were made."
+        )
+    return schema
+
+
+def _active_session_tables(cur) -> list[tuple[str, str]]:
+    """The session-relational table set for the detected schema.
+
+    On v2 this is the live v2 lifecycle set (:data:`_V2_SESSION_TABLES`); on v1
+    it is :data:`SESSION_RELATIONAL_TABLES`. Either way the result is filtered
+    to tables that actually exist and carry their id column, so a missing
+    table (v2 dropped ``session_input``/``session_context_epoch``) is skipped
+    instead of crashing, and frozen v1 leftovers are NOT written on v2 (they
+    belong to the v1 history; deleting a v2 session only touches v2 rows).
+    """
+    schema = oc_schema(cur)
+    if schema == "v2":
+        candidates = _V2_SESSION_TABLES
+    elif schema == "v1":
+        candidates = SESSION_RELATIONAL_TABLES
+    else:
+        return []
+    active: list[tuple[str, str]] = []
+    for table, col in candidates:
+        if not _table_exists(cur, table):
+            continue
+        if col not in _table_columns(cur, table):
+            continue
+        active.append((table, col))
+    return active
+
+
+def _fk_session_parent(cur, table: str, col: str) -> str | None:
+    """The session table that ``table.col`` references per the table's FK
+    metadata (``session`` or ``session_v2``), or None when it has no FK to a
+    session table (``event``/``event_sequence`` carry the session id in
+    ``aggregate_id`` by convention only).
+
+    Data-driven, not name-driven: on v2, ``session_message``/``session_part``/
+    ``session_inbox`` FK to ``session_v2(id)`` while the frozen
+    ``message``/``todo``/``session_share`` still FK to ``session(id)``.
+    """
+    try:
+        cur.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name=?",
+            (table,),
+        )
+        row = cur.fetchone()
+    except Exception:
+        return None
+    if not row or not row[0]:
+        return None
+    for local, parent, parent_col in _FK_REF_RE.findall(row[0]):
+        if (local == col and parent in _SESSION_TABLES and parent_col == "id"
+                and _table_exists(cur, parent)):
+            return parent
+    return None
+
+
+def _orphan_where_clause(cur, table: str, col: str) -> str | None:
+    """SQL WHERE fragment selecting rows of ``table`` whose ``col`` value has
+    no parent session row.
+
+    FK-driven when ``table.col`` declares an FK to a session table
+    (:func:`_fk_session_parent`); tables without a session FK
+    (``event``/``event_sequence``) are orphans only when their id matches NO
+    existing session table. Returns None when no session table exists at all
+    (caller skips the table).
+    """
+    parent = _fk_session_parent(cur, table, col)
+    if parent is not None:
+        return (f"NOT EXISTS (SELECT 1 FROM {parent} s "
+                f"WHERE s.id = {table}.{col})")
+    session_tables = [t for t in _SESSION_TABLES if _table_exists(cur, t)]
+    if not session_tables:
+        return None
+    return " AND ".join(
+        f"NOT EXISTS (SELECT 1 FROM {st} s WHERE s.id = {table}.{col})"
+        for st in session_tables
+    )
+
 
 @dataclass
 class ModelInfo:
@@ -8914,13 +9073,21 @@ def db_delete_session_recursive(session_id: str, dry_run: bool, force: bool, ver
     try:
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
-        
-        # 1. Get all descendant sessions recursively
-        cursor.execute("""
+
+        # Fail-closed schema guard (P0): resolve the schema generation BEFORE
+        # any read/write against data tables; an unrecognized schema raises
+        # here, before any transaction, so nothing is changed.
+        _require_schema(cursor, "delete session")
+        st = _session_table(cursor)
+        active_tables = _active_session_tables(cursor)
+
+        # 1. Get all descendant sessions recursively (live session table for
+        # the detected schema: session_v2 on v2, session on v1).
+        cursor.execute(f"""
             WITH RECURSIVE session_tree(id) AS (
-                SELECT id FROM session WHERE id = ?
+                SELECT id FROM {st} WHERE id = ?
                 UNION
-                SELECT s.id FROM session s JOIN session_tree st ON s.parent_id = st.id
+                SELECT s.id FROM {st} s JOIN session_tree stree ON s.parent_id = stree.id
             )
             SELECT id FROM session_tree;
         """, (session_id,))
@@ -8931,14 +9098,14 @@ def db_delete_session_recursive(session_id: str, dry_run: bool, force: bool, ver
                 f"Session {session_id} not found in database. "
                 "Run 'ocman list sessions' to see available sessions.")
 
-        # 2. Get counts of rows to be deleted
-        counts = {table: 0 for table, _ in SESSION_RELATIONAL_TABLES}
+        # 2. Get counts of rows to be deleted (active table set for the schema)
+        counts = {table: 0 for table, _ in active_tables}
         chunk_size = 999
         chunks = [session_ids[i:i+chunk_size] for i in range(0, len(session_ids), chunk_size)]
         
         for chunk in chunks:
             placeholders = ",".join("?" for _ in chunk)
-            for table, col in SESSION_RELATIONAL_TABLES:
+            for table, col in active_tables:
                 cursor.execute(f"SELECT COUNT(*) FROM {table} WHERE {col} IN ({placeholders})", chunk)
                 counts[table] += cursor.fetchone()[0]
 
@@ -8946,7 +9113,7 @@ def db_delete_session_recursive(session_id: str, dry_run: bool, force: bool, ver
         descendants_info = []
         for chunk in chunks:
             placeholders = ",".join("?" for _ in chunk)
-            cursor.execute(f"SELECT id, title, parent_id FROM session WHERE id IN ({placeholders})", chunk)
+            cursor.execute(f"SELECT id, title, parent_id FROM {st} WHERE id IN ({placeholders})", chunk)
             for row in cursor.fetchall():
                 desc_id, title, parent_id = row
                 descendants_info.append({
@@ -8963,7 +9130,7 @@ def db_delete_session_recursive(session_id: str, dry_run: bool, force: bool, ver
         
         print()
         print(color_bold("Rows that will be deleted from the database:"))
-        for table, col in SESSION_RELATIONAL_TABLES:
+        for table, col in active_tables:
             count = counts[table]
             print(f"  {table:<25}: {count:,}")
 
@@ -9053,7 +9220,7 @@ def db_delete_session_recursive(session_id: str, dry_run: bool, force: bool, ver
 
             deleted_counts = _delete_session_rows(session_ids, cursor=cursor)
 
-            for table, _ in SESSION_RELATIONAL_TABLES:
+            for table in deleted_counts:
                 print(f"[-] Deleted {deleted_counts[table]} rows from {table}")
 
             cursor.execute("COMMIT;")
@@ -9140,6 +9307,7 @@ def _expand_session_tree(session_ids: list[str], cursor) -> list[str]:
     for sid in frontier:
         if "/" in sid or "\\" in sid or ".." in sid:
             raise RecoveryError(f"Unsafe session ID detected: {sid}")
+    st = _session_table(cursor) or "session"
     chunk_size = 999
     while frontier:
         new_frontier: list[str] = []
@@ -9147,14 +9315,14 @@ def _expand_session_tree(session_ids: list[str], cursor) -> list[str]:
         for chunk in chunks:
             placeholders = ",".join("?" for _ in chunk)
             cursor.execute(
-                f"SELECT id FROM session WHERE id IN ({placeholders})", chunk
+                f"SELECT id FROM {st} WHERE id IN ({placeholders})", chunk
             )
             present = {row[0] for row in cursor.fetchall()}
             for sid in present:
                 seen.add(sid)
             # Find children of this chunk's sessions.
             cursor.execute(
-                f"SELECT id FROM session WHERE parent_id IN ({placeholders})", chunk
+                f"SELECT id FROM {st} WHERE parent_id IN ({placeholders})", chunk
             )
             for row in cursor.fetchall():
                 if row[0] not in seen:
@@ -9166,20 +9334,23 @@ def _expand_session_tree(session_ids: list[str], cursor) -> list[str]:
 def _delete_session_rows(session_ids: list[str], *, cursor) -> dict[str, int]:
     """Delete the DB rows for the given session ids inside an ALREADY-OPEN transaction.
 
-    Deletes only the relational rows (via ``SESSION_RELATIONAL_TABLES``) for the
-    exact ids provided; it does NOT expand descendants (call ``_expand_session_tree``
-    first), take a backup, VACUUM, write metrics, or print a report. Returns a dict
-    of ``{table: rows_deleted}``. This is the shared low-level primitive used by both
-    the single-session and batch delete paths.
+    Deletes only the relational rows of the ACTIVE table set for the detected
+    schema (:func:`_active_session_tables`; on v2 that is the session_v2
+    lifecycle set, never the frozen v1 leftovers) for the exact ids provided;
+    it does NOT expand descendants (call ``_expand_session_tree`` first), take
+    a backup, VACUUM, write metrics, or print a report. Returns a dict of
+    ``{table: rows_deleted}``. This is the shared low-level primitive used by
+    both the single-session and batch delete paths.
     """
-    deleted_counts = {table: 0 for table, _ in SESSION_RELATIONAL_TABLES}
+    active = _active_session_tables(cursor)
+    deleted_counts = {table: 0 for table, _ in active}
     if not session_ids:
         return deleted_counts
     chunk_size = 999
     chunks = [session_ids[i:i + chunk_size] for i in range(0, len(session_ids), chunk_size)]
     for chunk in chunks:
         placeholders = ",".join("?" for _ in chunk)
-        for table, col in SESSION_RELATIONAL_TABLES:
+        for table, col in active:
             cursor.execute(
                 f"DELETE FROM {table} WHERE {col} IN ({placeholders})", chunk
             )
@@ -9483,6 +9654,11 @@ def db_delete_sessions_batch(
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
 
+        # Fail-closed schema guard (P0): resolve the schema generation BEFORE
+        # any read/write against data tables; an unrecognized schema raises
+        # here, before any transaction, so nothing is changed.
+        _require_schema(cursor, "batch delete sessions")
+
         # 1. Expand to the full recursive set (parents + descendants), de-duplicated.
         all_ids = _expand_session_tree(clean_ids, cursor)
         if not all_ids:
@@ -9560,12 +9736,26 @@ def db_delete_sessions_batch(
             # Empty-project cleanup, gated on explicit project targeting.
             projects_removed = 0
             for pid in remove_project_ids:
-                cursor.execute(
-                    "SELECT COUNT(*) FROM session WHERE project_id = ?", (pid,)
-                )
-                remaining = cursor.fetchone()[0]
+                # A project is empty only when NO session row remains in ANY
+                # existing session table (on v2 the frozen legacy sessions may
+                # still reference the project id).
+                remaining = 0
+                for st_table in _SESSION_TABLES:
+                    if not _table_exists(cursor, st_table) or \
+                            "project_id" not in _table_columns(cursor, st_table):
+                        continue
+                    try:
+                        cursor.execute(
+                            f"SELECT COUNT(*) FROM {st_table} WHERE project_id = ?", (pid,)
+                        )
+                        remaining += cursor.fetchone()[0]
+                    except Exception:
+                        pass
                 if remaining == 0:
                     for table, col in PROJECT_RELATIONAL_TABLES:
+                        if not _table_exists(cursor, table) or \
+                                col not in _table_columns(cursor, table):
+                            continue
                         cursor.execute(f"DELETE FROM {table} WHERE {col} = ?", (pid,))
                     projects_removed += 1
 
@@ -9695,6 +9885,13 @@ def db_delete_project_recursive(project_id: str, dry_run: bool, force: bool, ver
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
 
+        # Fail-closed schema guard (P0): resolve the schema generation BEFORE
+        # any read/write against data tables; an unrecognized schema raises
+        # here, before any transaction, so nothing is changed.
+        _require_schema(cursor, "delete project")
+        st = _session_table(cursor)
+        active_tables = _active_session_tables(cursor)
+
         # Query project details
         cursor.execute("SELECT name, worktree FROM project WHERE id = ?", (project_id,))
         proj_row = cursor.fetchone()
@@ -9705,22 +9902,23 @@ def db_delete_project_recursive(project_id: str, dry_run: bool, force: bool, ver
         proj_name = proj_row[0] or "(unnamed)"
         proj_dir = proj_row[1] or "(no worktree)"
 
-        # Get sessions associated with the project recursively (including subagent sessions)
+        # Get sessions associated with the project recursively (including subagent
+        # sessions), from the live session table for the detected schema.
         if cutoff_time is not None:
-            cursor.execute("""
+            cursor.execute(f"""
                 WITH RECURSIVE session_tree(id) AS (
-                    SELECT id FROM session WHERE project_id = ? AND COALESCE(NULLIF(time_updated, 0), time_created) < ?
+                    SELECT id FROM {st} WHERE project_id = ? AND COALESCE(NULLIF(time_updated, 0), time_created) < ?
                     UNION
-                    SELECT s.id FROM session s JOIN session_tree st ON s.parent_id = st.id
+                    SELECT s.id FROM {st} s JOIN session_tree stree ON s.parent_id = stree.id
                 )
                 SELECT id FROM session_tree;
             """, (project_id, cutoff_time))
         else:
-            cursor.execute("""
+            cursor.execute(f"""
                 WITH RECURSIVE session_tree(id) AS (
-                    SELECT id FROM session WHERE project_id = ?
+                    SELECT id FROM {st} WHERE project_id = ?
                     UNION
-                    SELECT s.id FROM session s JOIN session_tree st ON s.parent_id = st.id
+                    SELECT s.id FROM {st} s JOIN session_tree stree ON s.parent_id = stree.id
                 )
                 SELECT id FROM session_tree;
             """, (project_id,))
@@ -9768,7 +9966,7 @@ def db_delete_project_recursive(project_id: str, dry_run: bool, force: bool, ver
                 placeholders = ",".join("?" for _ in chunk)
                 cursor.execute(f"""
                     SELECT id, title, parent_id, time_created, time_updated
-                    FROM session
+                    FROM {st}
                     WHERE id IN ({placeholders})
                     ORDER BY COALESCE(NULLIF(time_updated, 0), time_created) ASC, id ASC
                 """, chunk)
@@ -9804,20 +10002,20 @@ def db_delete_project_recursive(project_id: str, dry_run: bool, force: bool, ver
                 print(f"{bullet}{sid}: \"{title or '(untitled)'}\"{role}")
                 print(f"{indent}Created: {c_str} | Updated: {u_str}")
 
-        # Get counts of rows to be deleted
-        counts = {table: 0 for table, _ in SESSION_RELATIONAL_TABLES}
+        # Get counts of rows to be deleted (active table set for the schema)
+        counts = {table: 0 for table, _ in active_tables}
         if session_ids:
             chunk_size = 999
             chunks = [session_ids[i:i+chunk_size] for i in range(0, len(session_ids), chunk_size)]
             for chunk in chunks:
                 placeholders = ",".join("?" for _ in chunk)
-                for table, col in SESSION_RELATIONAL_TABLES:
+                for table, col in active_tables:
                     cursor.execute(f"SELECT COUNT(*) FROM {table} WHERE {col} IN ({placeholders})", chunk)
                     counts[table] += cursor.fetchone()[0]
 
         print()
         print(color_bold("Rows that will be deleted from the database:"))
-        for table, col in SESSION_RELATIONAL_TABLES:
+        for table, col in active_tables:
             count = counts[table]
             print(f"  {table:<25}: {count:,}")
         if days is None:
@@ -9922,13 +10120,13 @@ def db_delete_project_recursive(project_id: str, dry_run: bool, force: bool, ver
             if session_ids:
                 chunk_size = 999
                 chunks = [session_ids[i:i+chunk_size] for i in range(0, len(session_ids), chunk_size)]
-                deleted_counts = {table: 0 for table, _ in SESSION_RELATIONAL_TABLES}
+                deleted_counts = {table: 0 for table, _ in active_tables}
                 for chunk in chunks:
                     placeholders = ",".join("?" for _ in chunk)
-                    for table, col in SESSION_RELATIONAL_TABLES:
+                    for table, col in active_tables:
                         cursor.execute(f"DELETE FROM {table} WHERE {col} IN ({placeholders})", chunk)
                         deleted_counts[table] += cursor.rowcount
-                for table, _ in SESSION_RELATIONAL_TABLES:
+                for table, _ in active_tables:
                     print(f"[-] Deleted {deleted_counts[table]} rows from {table}")
 
             # Delete the project row only when deleting the whole project
@@ -10058,26 +10256,33 @@ def db_delete_projects_batch(
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
 
+        # Fail-closed schema guard (P0): resolve the schema generation BEFORE
+        # any read/write against data tables; an unrecognized schema raises
+        # here, before any transaction, so nothing is changed.
+        _require_schema(cursor, "batch delete projects")
+        st = _session_table(cursor)
+        active_tables = _active_session_tables(cursor)
+
         # Query all session IDs and verify projects
         all_session_ids: list[str] = []
         projects_summary = []
         for p in projects:
             pid = p["id"]
             if cutoff_time is not None:
-                cursor.execute("""
+                cursor.execute(f"""
                     WITH RECURSIVE session_tree(id) AS (
-                        SELECT id FROM session WHERE project_id = ? AND COALESCE(NULLIF(time_updated, 0), time_created) < ?
+                        SELECT id FROM {st} WHERE project_id = ? AND COALESCE(NULLIF(time_updated, 0), time_created) < ?
                         UNION
-                        SELECT s.id FROM session s JOIN session_tree st ON s.parent_id = st.id
+                        SELECT s.id FROM {st} s JOIN session_tree stree ON s.parent_id = stree.id
                     )
                     SELECT id FROM session_tree;
                 """, (pid, cutoff_time))
             else:
-                cursor.execute("""
+                cursor.execute(f"""
                     WITH RECURSIVE session_tree(id) AS (
-                        SELECT id FROM session WHERE project_id = ?
+                        SELECT id FROM {st} WHERE project_id = ?
                         UNION
-                        SELECT s.id FROM session s JOIN session_tree st ON s.parent_id = st.id
+                        SELECT s.id FROM {st} s JOIN session_tree stree ON s.parent_id = stree.id
                     )
                     SELECT id FROM session_tree;
                 """, (pid,))
@@ -10085,14 +10290,14 @@ def db_delete_projects_batch(
             all_session_ids.extend(s_ids)
             projects_summary.append((p, s_ids))
 
-        # Rows that will be deleted
-        counts = {table: 0 for table, _ in SESSION_RELATIONAL_TABLES}
+        # Rows that will be deleted (active table set for the schema)
+        counts = {table: 0 for table, _ in active_tables}
         if all_session_ids:
             chunk_size = 999
             chunks = [all_session_ids[i:i+chunk_size] for i in range(0, len(all_session_ids), chunk_size)]
             for chunk in chunks:
                 placeholders = ",".join("?" for _ in chunk)
-                for table, col in SESSION_RELATIONAL_TABLES:
+                for table, col in active_tables:
                     cursor.execute(f"SELECT COUNT(*) FROM {table} WHERE {col} IN ({placeholders})", chunk)
                     counts[table] += cursor.fetchone()[0]
 
@@ -10134,7 +10339,7 @@ def db_delete_projects_batch(
 
         print()
         print(color_bold("Rows that will be deleted from the database:"))
-        for table, col in SESSION_RELATIONAL_TABLES:
+        for table, col in active_tables:
             print(f"  {table:<25}: {counts[table]:,}")
         if days is None:
             print(f"  {'project':<25}: {len(projects)}")
@@ -10243,13 +10448,13 @@ def db_delete_projects_batch(
             if all_session_ids:
                 chunk_size = 999
                 chunks = [all_session_ids[i:i+chunk_size] for i in range(0, len(all_session_ids), chunk_size)]
-                deleted_counts = {table: 0 for table, _ in SESSION_RELATIONAL_TABLES}
+                deleted_counts = {table: 0 for table, _ in active_tables}
                 for chunk in chunks:
                     placeholders = ",".join("?" for _ in chunk)
-                    for table, col in SESSION_RELATIONAL_TABLES:
+                    for table, col in active_tables:
                         cursor.execute(f"DELETE FROM {table} WHERE {col} IN ({placeholders})", chunk)
                         deleted_counts[table] += cursor.rowcount
-                for table, _ in SESSION_RELATIONAL_TABLES:
+                for table, _ in active_tables:
                     print(f"[-] Deleted {deleted_counts[table]} rows from {table}")
 
             # Delete project rows if deleting whole projects
@@ -10342,6 +10547,22 @@ def db_delete_projects_batch(
 def db_create_rollback_backup() -> Path:
     """Create a temporary rollback backup of the database."""
     from datetime import datetime
+    # Fail-closed schema guard (P0/D2): refuse to snapshot a database whose
+    # schema is unrecognized, so downstream restore/transaction consumers
+    # never hand an unknown shape to a destructive operation.
+    try:
+        ro_conn = db_connect_readonly(OPENCODE_DB_PATH)
+    except Exception as e:
+        raise RecoveryError(
+            f"Failed to create rollback database backup: cannot open database "
+            f"read-only: {e}")
+    try:
+        _require_schema(ro_conn.cursor(), "backup create")
+    finally:
+        try:
+            ro_conn.close()
+        except Exception:
+            pass
     backup_dir = Path.home() / ".local" / "share" / "opencode" / "backups"
     try:
         backup_dir.mkdir(parents=True, exist_ok=True)
@@ -10363,6 +10584,21 @@ def db_create_rollback_backup() -> Path:
 
 def db_restore_rollback_backup(backup_file: Path) -> None:
     """Restore database from a rollback backup."""
+    # Fail-closed schema guard (P0/D2): refuse to overwrite the live database
+    # with a backup whose schema is unrecognized.
+    try:
+        ro_conn = db_connect_readonly(backup_file)
+    except Exception as e:
+        raise RecoveryError(
+            f"Failed to restore database rollback backup: cannot verify the "
+            f"schema of {backup_file}: {e}")
+    try:
+        _require_schema(ro_conn.cursor(), "backup restore")
+    finally:
+        try:
+            ro_conn.close()
+        except Exception:
+            pass
     try:
         if backup_file.exists():
             shutil.copy2(backup_file, OPENCODE_DB_PATH)
@@ -11431,15 +11667,20 @@ def _write_ocbox(
                 cursor = conn.cursor()
 
                 # Build the full (table, query, params) plan: session-scoped
-                # tables filtered by IN (session_ids), then project-scoped tables
-                # filtered by col = id_value. Both land in db_data/<table>.jsonl.
+                # tables of the ACTIVE set for the detected schema (v2 exports
+                # the session_v2 lifecycle tables; absent v1-only tables drop
+                # out instead of crashing the export) filtered by
+                # IN (session_ids), then project-scoped tables filtered by
+                # col = id_value. Both land in db_data/<table>.jsonl.
                 jobs: list[tuple[str, str, list]] = []
                 placeholders = ",".join("?" for _ in session_ids) if session_ids else ""
-                for table, col in SESSION_RELATIONAL_TABLES:
+                for table, col in _active_session_tables(cursor):
                     if not session_ids:
                         continue
                     jobs.append((table, f"SELECT * FROM {table} WHERE {col} IN ({placeholders})", list(session_ids)))
                 for table, col, id_value in (project_scoped or []):
+                    if not _table_exists(cursor, table) or col not in _table_columns(cursor, table):
+                        continue
                     jobs.append((table, f"SELECT * FROM {table} WHERE {col} = ?", [id_value]))
 
                 total_tables = len(jobs)
@@ -11678,12 +11919,23 @@ def extract_and_import_session(
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
 
-        # 1. Collision Check
+        # Fail-closed schema guard (P0): resolve the schema generation BEFORE
+        # any read/write against data tables; an unrecognized schema raises
+        # here, before any transaction or backup, so nothing is changed.
+        _require_schema(cursor, "import session bundle")
+
+        # 1. Collision Check (against EVERY existing session table: on v2 the
+        # bundle ids may collide with live session_v2 rows or with frozen
+        # legacy ones; checking session alone would miss live collisions).
         collision = False
         placeholders = ",".join("?" for _ in all_ids)
-        cursor.execute(f"SELECT id FROM session WHERE id IN ({placeholders})", all_ids)
-        if cursor.fetchall():
-            collision = True
+        for st_table in _SESSION_TABLES:
+            if not _table_exists(cursor, st_table):
+                continue
+            cursor.execute(f"SELECT id FROM {st_table} WHERE id IN ({placeholders})", all_ids)
+            if cursor.fetchall():
+                collision = True
+                break
 
         # Generate translation map if collisions occur or forced by --new-session-id
         id_map = {}
@@ -11781,8 +12033,9 @@ def extract_and_import_session(
                 if col_name in ("id", "parent_id", "session_id", "aggregate_id") and val in id_map:
                     row[col_name] = id_map[val]
             
-            # Rewrite project ID and directory paths for sessions
-            if table == "session":
+            # Rewrite project ID and directory paths for sessions (both schema
+            # generations: v1 `session` and v2 `session_v2`).
+            if table in _SESSION_TABLES:
                 row["project_id"] = proj_id
                 if row.get("directory") and orig_worktree and target_worktree:
                     # Rebase path using pathlib if possible, otherwise string replacement fallback
@@ -11810,14 +12063,31 @@ def extract_and_import_session(
             if any(name.startswith("db_data/") and name.endswith(".jsonl") for name in namelist):
                 has_new_format = True
 
-        allowed_tables = {t for t, _ in SESSION_RELATIONAL_TABLES}
+        # Allowed tables span BOTH schema generations: a bundle exported from a
+        # v2 database carries session_v2/session_part/session_inbox members,
+        # while a v1 bundle carries the v1 names.
+        allowed_tables = ({t for t, _ in SESSION_RELATIONAL_TABLES}
+                          | {t for t, _ in _V2_SESSION_TABLES})
 
         if has_new_format:
-            # Process each table's jsonl file sequentially
+            # Process each table's jsonl file sequentially. Iterate the union
+            # of both generations (v1 list first); bundle members that are
+            # absent are skipped, and tables the TARGET database does not have
+            # (e.g. v1-only session_input on a v2 database) are skipped with a
+            # notice instead of crashing the import transaction.
+            import_tables: list[str] = []
+            for t, _ in SESSION_RELATIONAL_TABLES + _V2_SESSION_TABLES:
+                if t not in import_tables:
+                    import_tables.append(t)
             with zipfile.ZipFile(bundle_path, "r") as zipf:
-                for table, _ in SESSION_RELATIONAL_TABLES:
+                for table in import_tables:
                     zip_member = f"db_data/{table}.jsonl"
                     if zip_member not in namelist:
+                        continue
+                    if not _table_exists(cursor, table):
+                        if progress_callback:
+                            progress_callback(
+                                f"{info_prefix()} Skipping '{table}': not present in target database.")
                         continue
                     
                     if progress_callback:
@@ -11841,6 +12111,10 @@ def extract_and_import_session(
                     continue
                 if table not in allowed_tables:
                     raise RecoveryError(f"Invalid or unauthorized database table name in import bundle: {table}")
+                if not _table_exists(cursor, table):
+                    raise RecoveryError(
+                        f"Import bundle references table '{table}' which does not exist "
+                        f"in the target database; refusing to import partial data.")
                 if progress_callback:
                     progress_callback(f"{info_prefix()} Importing database table '{table}'...")
                 for row in rows:
@@ -12133,6 +12407,12 @@ def extract_and_import_project(
     try:
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
+
+        # Fail-closed schema guard (P0): resolve the schema generation BEFORE
+        # any read/write against data tables; an unrecognized schema raises
+        # here, before any transaction or backup, so nothing is changed.
+        _require_schema(cursor, "import project bundle")
+
         cursor.execute("BEGIN TRANSACTION")
         cursor.execute("PRAGMA foreign_keys = OFF;")
 
@@ -12145,7 +12425,12 @@ def extract_and_import_project(
         orig_worktree = bundle_worktree
 
         project_tables = {t for t, _ in PROJECT_RELATIONAL_TABLES}
-        session_tables = {t for t, _ in SESSION_RELATIONAL_TABLES}
+        # Allowed session tables span BOTH schema generations: a bundle
+        # exported from a v2 database carries session_v2/session_part/
+        # session_inbox members. Tables absent in the TARGET database are
+        # skipped with a notice rather than crashing the import transaction.
+        session_tables = {t for t, _ in SESSION_RELATIONAL_TABLES} | \
+                         {t for t, _ in _V2_SESSION_TABLES}
         table_counts: dict[str, int] = {}
 
         def _valid_cols(row: dict, table: str) -> None:
@@ -12180,7 +12465,7 @@ def extract_and_import_project(
             for col_name, val in list(row.items()):
                 if col_name in ("id", "parent_id", "session_id", "aggregate_id") and val in id_map:
                     row[col_name] = id_map[val]
-            if table == "session":
+            if table in _SESSION_TABLES:
                 row["project_id"] = dest_proj_id
                 if row.get("directory") and orig_worktree and target_worktree:
                     # Rebase via _rebased_dir, which RESOLVES the stored directory
@@ -12213,11 +12498,19 @@ def extract_and_import_project(
         with zipfile.ZipFile(bundle_path, "r") as zipf:
             namelist = set(zipf.namelist())
             # Project-scoped tables first (project row before FK-referencing rows),
-            # then session-scoped tables.
-            ordered = list(PROJECT_RELATIONAL_TABLES) + list(SESSION_RELATIONAL_TABLES)
+            # then session-scoped tables of BOTH schema generations (v1 list
+            # first); members absent from the bundle are skipped, and tables
+            # the TARGET database does not have are skipped with a notice.
+            ordered = list(PROJECT_RELATIONAL_TABLES) + list(SESSION_RELATIONAL_TABLES) + \
+                      list(_V2_SESSION_TABLES)
             for table, _col in ordered:
                 member = f"db_data/{table}.jsonl"
                 if member not in namelist:
+                    continue
+                if not _table_exists(cursor, table):
+                    if progress_callback:
+                        progress_callback(
+                            f"{info_prefix()} Skipping '{table}': not present in target database.")
                     continue
                 if progress_callback:
                     progress_callback(f"{info_prefix()} Importing database table '{table}'...")
@@ -12346,7 +12639,15 @@ def db_run_cleanup(
     try:
         conn = sqlite3.connect(str(OPENCODE_DB_PATH))
         cursor = conn.cursor()
-        
+
+        # Fail-closed schema guard (P0): resolve the schema generation BEFORE
+        # any read/write against data tables. An unrecognized schema raises a
+        # clear RecoveryError here, before any transaction is started, so an
+        # unknown database shape is never modified.
+        _require_schema(cursor, "db clean")
+        st = _session_table(cursor)
+        active_tables = _active_session_tables(cursor)
+
         # Verify database integrity (skip on dry run)
         if not dry_run:
             if force:
@@ -12364,16 +12665,17 @@ def db_run_cleanup(
         
         # 1. Age-based Cleanup Target Identification
         if days > 0:
-            # Find root sessions matching criteria
+            # Find root sessions matching criteria (live session table for the
+            # detected schema: session_v2 on v2, session on v1).
             if project_dir:
                 project_dir_pattern = project_dir.rstrip("/") + "/%"
-                cursor.execute("""
-                    SELECT id FROM session 
+                cursor.execute(f"""
+                    SELECT id FROM {st} 
                     WHERE time_created < ? 
                       AND (directory = ? OR directory LIKE ?)
                 """, (cutoff_time, project_dir, project_dir_pattern))
             else:
-                cursor.execute("SELECT id FROM session WHERE time_created < ?", (cutoff_time,))
+                cursor.execute(f"SELECT id FROM {st} WHERE time_created < ?", (cutoff_time,))
                 
             root_session_ids = [row[0] for row in cursor.fetchall()]
             
@@ -12385,9 +12687,9 @@ def db_run_cleanup(
                     placeholders = ",".join("?" for _ in chunk)
                     cursor.execute(f"""
                         WITH RECURSIVE session_tree(id) AS (
-                            SELECT id FROM session WHERE id IN ({placeholders})
+                            SELECT id FROM {st} WHERE id IN ({placeholders})
                             UNION
-                            SELECT s.id FROM session s JOIN session_tree st ON s.parent_id = st.id
+                            SELECT s.id FROM {st} s JOIN session_tree stree ON s.parent_id = stree.id
                         )
                         SELECT DISTINCT id FROM session_tree;
                     """, chunk)
@@ -12403,7 +12705,7 @@ def db_run_cleanup(
                     placeholders = ",".join("?" for _ in chunk)
                     cursor.execute(f"""
                         SELECT id, title, directory, parent_id 
-                        FROM session 
+                        FROM {st} 
                         WHERE id IN ({placeholders})
                     """, chunk)
                     target_sessions_info.extend(cursor.fetchall())
@@ -12431,9 +12733,11 @@ def db_run_cleanup(
                             print(f"{indent}{title or '(untitled)'} (ID: {sid}){role_prefix}")
                 print()
 
-        # 2. Compute deletion counts
+        # 2. Compute deletion counts (over the ACTIVE table set for the detected
+        # schema, so v2 deletes touch session_v2 lifecycle tables and never the
+        # frozen v1 leftovers; missing tables are already filtered out).
         db_deletes = {}
-        for table, col in SESSION_RELATIONAL_TABLES:
+        for table, col in active_tables:
             db_deletes[table] = 0
 
         # Age-based counts
@@ -12442,28 +12746,32 @@ def db_run_cleanup(
             target_chunks = [target_session_ids[i:i+chunk_size] for i in range(0, len(target_session_ids), chunk_size)]
             for chunk in target_chunks:
                 placeholders = ",".join("?" for _ in chunk)
-                for table, col in SESSION_RELATIONAL_TABLES:
+                for table, col in active_tables:
                     cursor.execute(f"SELECT COUNT(*) FROM {table} WHERE {col} IN ({placeholders})", chunk)
                     db_deletes[table] += cursor.fetchone()[0]
 
-        # Orphan-based counts (dangling rows where session no longer exists in session table)
+        # Orphan-based counts (dangling rows whose parent session row is gone,
+        # resolved per table from FK metadata; see _orphan_where_clause).
         orphan_deletes = {}
-        for table, col in SESSION_RELATIONAL_TABLES:
+        for table, col in active_tables:
             orphan_deletes[table] = 0
 
         if clean_orphans:
-            for table, col in SESSION_RELATIONAL_TABLES:
-                if table == "session":
+            for table, col in active_tables:
+                if table in _SESSION_TABLES:
                     continue
-                cursor.execute(f"""
-                    SELECT COUNT(*) FROM {table} t
-                    WHERE NOT EXISTS (SELECT 1 FROM session s WHERE s.id = t.{col})
-                """)
-                orphan_deletes[table] = cursor.fetchone()[0]
+                where = _orphan_where_clause(cursor, table, col)
+                if where is None:
+                    continue
+                try:
+                    cursor.execute(f"SELECT COUNT(*) FROM {table} WHERE {where}")
+                    orphan_deletes[table] = cursor.fetchone()[0]
+                except Exception:
+                    continue
 
         # Print detailed report of what will be deleted
         print("Rows that will be deleted:")
-        for table, col in SESSION_RELATIONAL_TABLES:
+        for table, col in active_tables:
             age_count = db_deletes.get(table, 0)
             orp_count = orphan_deletes.get(table, 0)
             total_count = age_count + orp_count
@@ -12478,8 +12786,19 @@ def db_run_cleanup(
         all_del_session_ids = set(target_session_ids)
         
         if clean_orphans and storage_dir.exists():
-            cursor.execute("SELECT id FROM session")
-            valid_session_ids = set(row[0] for row in cursor.fetchall())
+            # A diff file is orphaned only when its session id matches NO row in
+            # ANY existing session table: on v2 the frozen legacy sessions still
+            # own their diff files, so checking session_v2 alone would delete v1
+            # history from disk.
+            valid_session_ids = set()
+            for st_table in _SESSION_TABLES:
+                if not _table_exists(cursor, st_table):
+                    continue
+                try:
+                    cursor.execute(f"SELECT id FROM {st_table}")
+                    valid_session_ids.update(row[0] for row in cursor.fetchall())
+                except Exception:
+                    continue
             try:
                 for entry in storage_dir.iterdir():
                     if entry.is_file() and entry.suffix == ".json":
@@ -12598,24 +12917,26 @@ def db_run_cleanup(
             if target_session_ids:
                 chunk_size = 999
                 target_chunks = [target_session_ids[i:i+chunk_size] for i in range(0, len(target_session_ids), chunk_size)]
-                deleted_counts = {table: 0 for table, _ in SESSION_RELATIONAL_TABLES}
+                deleted_counts = {table: 0 for table, _ in active_tables}
                 for chunk in target_chunks:
                     placeholders = ",".join("?" for _ in chunk)
-                    for table, col in SESSION_RELATIONAL_TABLES:
+                    for table, col in active_tables:
                         cursor.execute(f"DELETE FROM {table} WHERE {col} IN ({placeholders})", chunk)
                         deleted_counts[table] += cursor.rowcount
-                for table, _ in SESSION_RELATIONAL_TABLES:
+                for table, _ in active_tables:
                     print(f"[-] Deleted {deleted_counts[table]} rows from {table} (age-based)")
 
-            # B. Orphan-based deletes
+            # B. Orphan-based deletes (FK-driven parent resolution; see
+            # _orphan_where_clause: on v2 this never touches the frozen v1
+            # tables, whose parents still exist in the legacy session table).
             if clean_orphans:
-                for table, col in SESSION_RELATIONAL_TABLES:
-                    if table == "session":
+                for table, col in active_tables:
+                    if table in _SESSION_TABLES:
                         continue
-                    cursor.execute(f"""
-                        DELETE FROM {table}
-                        WHERE NOT EXISTS (SELECT 1 FROM session s WHERE s.id = {table}.{col})
-                    """)
+                    where = _orphan_where_clause(cursor, table, col)
+                    if where is None:
+                        continue
+                    cursor.execute(f"DELETE FROM {table} WHERE {where}")
                     if cursor.rowcount > 0:
                         print(f"[-] Deleted {cursor.rowcount} orphaned rows from {table}")
 
@@ -13285,8 +13606,17 @@ def gather_deletion_metrics(session_ids: list[str], conn) -> dict | None:
     try:
         cursor = conn.conn.cursor() if hasattr(conn, "conn") else conn.cursor()
 
+        # Resolve the live table names for the detected schema (v2 keeps the
+        # v1 message/part tables only as frozen migration leftovers).
+        st = _session_table(cursor) or "session"
+        mt = "session_message" if (oc_schema(cursor) == "v2"
+                                   and _table_exists(cursor, "session_message")) else "message"
+        pt = "session_part" if (oc_schema(cursor) == "v2"
+                                and _table_exists(cursor, "session_part")) else "part"
+        is_v2 = oc_schema(cursor) == "v2"
+
         # Introspect table schemas for forward/backward compatibility
-        cursor.execute("PRAGMA table_info(session)")
+        cursor.execute(f"PRAGMA table_info({st})")
         s_cols = {row[1] for row in cursor.fetchall()}
         cursor.execute("PRAGMA table_info(project)")
         p_cols = {row[1] for row in cursor.fetchall()}
@@ -13327,7 +13657,7 @@ def gather_deletion_metrics(session_ids: list[str], conn) -> dict | None:
             cursor.execute(f"""
                 SELECT SUM({c_cost}), SUM({c_in}), SUM({c_out}),
                        SUM({c_cache}), COUNT(*)
-                FROM session s
+                FROM {st} s
                 WHERE s.id IN ({placeholders})
             """, chunk)
             c_sum, t_in, t_out, t_cache, s_cnt = cursor.fetchone()
@@ -13339,7 +13669,7 @@ def gather_deletion_metrics(session_ids: list[str], conn) -> dict | None:
 
             if "parent_id" in s_cols:
                 cursor.execute(f"""
-                    SELECT COUNT(*) FROM session
+                    SELECT COUNT(*) FROM {st}
                     WHERE id IN ({placeholders})
                       AND parent_id IS NOT NULL AND parent_id != ''
                 """, chunk)
@@ -13347,7 +13677,7 @@ def gather_deletion_metrics(session_ids: list[str], conn) -> dict | None:
 
             try:
                 cursor.execute(f"""
-                    SELECT COUNT(*) FROM message
+                    SELECT COUNT(*) FROM {mt}
                     WHERE session_id IN ({placeholders})
                 """, chunk)
                 messages_cnt += cursor.fetchone()[0] or 0
@@ -13359,7 +13689,7 @@ def gather_deletion_metrics(session_ids: list[str], conn) -> dict | None:
             if "parent_id" in s_cols:
                 try:
                     cursor.execute(f"""
-                        SELECT parent_id, COUNT(*) FROM session
+                        SELECT parent_id, COUNT(*) FROM {st}
                         WHERE parent_id IN ({placeholders}) AND parent_id != ''
                         GROUP BY parent_id
                     """, chunk)
@@ -13372,7 +13702,7 @@ def gather_deletion_metrics(session_ids: list[str], conn) -> dict | None:
             s_messages = {}
             try:
                 cursor.execute(f"""
-                    SELECT session_id, COUNT(*) FROM message
+                    SELECT session_id, COUNT(*) FROM {mt}
                     WHERE session_id IN ({placeholders})
                     GROUP BY session_id
                 """, chunk)
@@ -13385,7 +13715,7 @@ def gather_deletion_metrics(session_ids: list[str], conn) -> dict | None:
             s_parts = {}
             try:
                 cursor.execute(f"""
-                    SELECT session_id, COUNT(*) FROM part
+                    SELECT session_id, COUNT(*) FROM {pt}
                     WHERE session_id IN ({placeholders})
                     GROUP BY session_id
                 """, chunk)
@@ -13395,32 +13725,42 @@ def gather_deletion_metrics(session_ids: list[str], conn) -> dict | None:
             except Exception:
                 pass
 
-            # Interactions = user-role messages (same cascade db_get_session_stats uses:
-            # json_extract -> LIKE fallback). Best-effort; skip if the shape is unknown.
+            # Interactions = user-role messages. On v2 the role lives in the
+            # session_message.type COLUMN; on v1 it is json_extract(data.role)
+            # with a LIKE fallback. Best-effort; skip if the shape is unknown.
             s_interactions = {}
             try:
-                cursor.execute(f"""
-                    SELECT session_id, COUNT(*) FROM message
-                    WHERE session_id IN ({placeholders})
-                      AND json_extract(data, '$.role') = 'user'
-                    GROUP BY session_id
-                """, chunk)
+                if is_v2:
+                    cursor.execute(f"""
+                        SELECT session_id, COUNT(*) FROM {mt}
+                        WHERE session_id IN ({placeholders})
+                          AND type = 'user'
+                        GROUP BY session_id
+                    """, chunk)
+                else:
+                    cursor.execute(f"""
+                        SELECT session_id, COUNT(*) FROM {mt}
+                        WHERE session_id IN ({placeholders})
+                          AND json_extract(data, '$.role') = 'user'
+                        GROUP BY session_id
+                    """, chunk)
                 for sid, cnt in cursor.fetchall():
                     s_interactions[sid] = cnt
                 interactions_cnt += sum(s_interactions.values())
             except Exception:
-                try:
-                    cursor.execute(f"""
-                        SELECT session_id, COUNT(*) FROM message
-                        WHERE session_id IN ({placeholders})
-                          AND data LIKE '%"role":"user"%'
-                        GROUP BY session_id
-                    """, chunk)
-                    for sid, cnt in cursor.fetchall():
-                        s_interactions[sid] = cnt
-                    interactions_cnt += sum(s_interactions.values())
-                except Exception:
-                    pass
+                if not is_v2:
+                    try:
+                        cursor.execute(f"""
+                            SELECT session_id, COUNT(*) FROM {mt}
+                            WHERE session_id IN ({placeholders})
+                              AND data LIKE '%"role":"user"%'
+                            GROUP BY session_id
+                        """, chunk)
+                        for sid, cnt in cursor.fetchall():
+                            s_interactions[sid] = cnt
+                        interactions_cnt += sum(s_interactions.values())
+                    except Exception:
+                        pass
 
             # Query comprehensive session details including project attribution and token stats
             cursor.execute(f"""
@@ -13438,7 +13778,7 @@ def gather_deletion_metrics(session_ids: list[str], conn) -> dict | None:
                        COALESCE({c_add}, 0),
                        COALESCE({c_del}, 0),
                        COALESCE({c_files}, 0)
-                FROM session s
+                FROM {st} s
                 LEFT JOIN project p ON s.project_id = p.id
                 WHERE s.id IN ({placeholders})
             """, chunk)
@@ -16332,42 +16672,58 @@ def check_compacted_parts(loc: dict, cur, *, fast: bool = False) -> dict:
 
 
 def check_orphan_rows(loc: dict, cur) -> dict:
-    """Check 5: orphaned session-scoped rows + sessions with a dangling project_id."""
-    if not _table_exists(cur, "session"):
+    """Check 5: orphaned session-scoped rows + sessions with a dangling project_id.
+
+    Orphan parents are resolved per table from FK metadata
+    (:func:`_fk_session_parent`): on a v2 database ``session_message``/
+    ``session_part``/``session_inbox`` belong to ``session_v2`` while the
+    frozen ``message``/``todo``/``session_share`` still belong to the legacy
+    ``session``. Tables without a session FK (``event``/``event_sequence``)
+    count as orphaned only when their id matches NO existing session table.
+    Joining everything against the legacy ``session`` table (the old
+    behavior) flagged ~71k live v2 rows as orphans and doctor then
+    recommended ``db clean-orphans``, which would have deleted them.
+    """
+    session_tables = [t for t in _SESSION_TABLES if _table_exists(cur, t)]
+    if not session_tables:
         return _check_record("orphan_rows", "Orphaned DB rows", DOCTOR_SKIPPED,
                              detail="no session table.")
     total = 0
     per_table = []
-    for table, col in SESSION_RELATIONAL_TABLES:
-        if table == "session":
-            continue
+    for table, col in _active_session_tables(cur):
+        if table in _SESSION_TABLES:
+            continue  # the root session table itself, not a child
         if not _table_exists(cur, table):
             continue
         if col not in _table_columns(cur, table):
             continue
+        where = _orphan_where_clause(cur, table, col)
+        if where is None:
+            continue
         try:
-            cur.execute(f"""
-                SELECT COUNT(*) FROM {table}
-                WHERE NOT EXISTS (SELECT 1 FROM session s WHERE s.id = {table}.{col})
-            """)
+            cur.execute(f"SELECT COUNT(*) FROM {table} WHERE {where}")
             n = int(cur.fetchone()[0] or 0)
         except Exception:
             continue
         if n:
             total += n
             per_table.append(f"{table}={n}")
-    # Sessions with a project_id that has no project row.
+    # Sessions with a project_id that has no project row, checked per existing
+    # session table (the live one and, on v2, the frozen legacy leftovers).
     dangling = 0
-    if _table_exists(cur, "project") and "project_id" in _table_columns(cur, "session"):
-        try:
-            cur.execute("""
-                SELECT COUNT(*) FROM session s
-                WHERE s.project_id IS NOT NULL AND s.project_id <> ''
-                  AND NOT EXISTS (SELECT 1 FROM project p WHERE p.id = s.project_id)
-            """)
-            dangling = int(cur.fetchone()[0] or 0)
-        except Exception:
-            dangling = 0
+    if _table_exists(cur, "project"):
+        for st in session_tables:
+            if "project_id" not in _table_columns(cur, st):
+                continue
+            try:
+                cur.execute(f"""
+                    SELECT COUNT(*) FROM {st} s
+                    WHERE s.project_id IS NOT NULL AND s.project_id <> ''
+                      AND NOT EXISTS (SELECT 1 FROM project p WHERE p.id = s.project_id)
+                """)
+                dangling += int(cur.fetchone()[0] or 0)
+            except Exception:
+                pass
     if dangling:
         per_table.append(f"session(dangling project_id)={dangling}")
         total += dangling
@@ -16967,6 +17323,22 @@ def reclaim_checkpoint_vacuum(loc: dict, *, dry_run: bool, while_running: bool,
     sqlite3 = _get_sqlite()
     if sqlite3 is None:
         raise RecoveryError("sqlite3 module not available.")
+
+    # Fail-closed schema guard (P0/D2): refuse to checkpoint/VACUUM a database
+    # whose schema is unrecognized, before the backup or any write.
+    try:
+        ro_conn = db_connect_readonly(db_path)
+    except Exception as e:
+        raise RecoveryError(
+            f"reclaim checkpoint/VACUUM aborted: cannot open database "
+            f"read-only: {e}")
+    try:
+        _require_schema(ro_conn.cursor(), "reclaim checkpoint/VACUUM")
+    finally:
+        try:
+            ro_conn.close()
+        except Exception:
+            pass
 
     _reclaim_guard_db_writes(loc, while_running=while_running, verbosity=verbosity,
                              action="checkpoint and VACUUM the database")
