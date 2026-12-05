@@ -1924,9 +1924,11 @@ def write_export_to_temp(
     log(f"Exporting selected session: {session_id}", verbosity)
 
     # Write stdout directly to the export file instead of capturing via PIPE.
-    # opencode export can produce very large output (tens of MB) and
+    # opencode session export can produce very large output (tens of MB) and
     # subprocess.PIPE truncates it on some platforms (notably WSL/Windows).
-    command = ["opencode", "export", session_id]
+    # OpenCode v2 renamed the command: `opencode export <sid>` became
+    # `opencode session export <sid>` (the old form no longer exists there).
+    command = ["opencode", "session", "export", session_id]
     log(f"Running command: {' '.join(command)}", verbosity, required_level=2)
     if cwd is not None:
         log(f"  Working directory: {cwd}", verbosity, required_level=2)
@@ -1959,12 +1961,97 @@ def write_export_to_temp(
         )
 
     if not export_path.exists() or export_path.stat().st_size == 0:
-        raise RecoveryError("opencode export produced no output.")
+        raise RecoveryError("opencode session export produced no output.")
 
     log(f"Export file size: {export_path.stat().st_size} bytes", verbosity)
     log(f"Temporary export written to: {export_path}", verbosity)
 
     return export_path
+
+
+def export_session_for_recovery(
+    session_id: str,
+    temp_dir: Path,
+    verbosity: int,
+    cwd: Path | None = None,
+) -> Path:
+    """
+    Export a session for recovery: prefer a direct DB read, subprocess fallback.
+
+    D4 of the v2-compat IPD: OpenCode v2 removed `opencode export <sid>` (and
+    shelling out at all is fragile: needs opencode on PATH plus a usable
+    project cwd). So try the live OpenCode DB first via
+    :func:`db_export_session_data` (schema-aware; works on v1 AND v2 schemas,
+    no subprocess). Fall back to :func:`write_export_to_temp`
+    (`opencode session export <sid>`) when the DB is unreadable or holds no
+    exportable data for the session.
+
+    Args:
+        session_id:
+            opencode session ID.
+
+        temp_dir:
+            Temporary directory for the export file.
+
+        verbosity:
+            Current verbosity level.
+
+        cwd:
+            Working directory for the subprocess fallback. When None, uses the
+            current process working directory.
+
+    Returns:
+        Path to the exported session file.
+
+    Raises:
+        RecoveryError:
+            If both the DB export and the subprocess export fail.
+    """
+
+    log(f"Exporting selected session: {session_id}", verbosity)
+    export_path = temp_dir / f"opencode-session-{session_id}.json"
+
+    db_data = _db_export_for_recovery(session_id, verbosity)
+    if db_data is not None:
+        try:
+            # Same restricted-permission write as write_export_to_temp.
+            fd = os.open(export_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as outfile:
+                json.dump(db_data, outfile)
+        except OSError as error:
+            raise RecoveryError(
+                f"Failed to write database export file {export_path}: {error}"
+            ) from error
+        log(f"Database export written to: {export_path} "
+            f"({export_path.stat().st_size} bytes)", verbosity)
+        return export_path
+
+    return write_export_to_temp(session_id, temp_dir, verbosity, cwd=cwd)
+
+
+def _db_export_for_recovery(session_id: str, verbosity: int) -> dict | None:
+    """Best-effort DB-side export for :func:`export_session_for_recovery`.
+
+    Returns the export dict, or None when the DB is missing/unreadable or the
+    session has no messages there; the caller then falls back to the
+    subprocess export, which may still know the session.
+    """
+    try:
+        db_path = OPENCODE_DB_PATH
+        if not db_path or not Path(db_path).exists():
+            return None
+        conn = db_connect_readonly(db_path)
+        try:
+            return db_export_session_data(session_id, conn)
+        finally:
+            try:
+                conn.close()
+            except Exception:
+                pass
+    except Exception as error:
+        log(f"Database export unavailable ({error}); using subprocess export.",
+            verbosity, required_level=2)
+        return None
 
 
 def load_export_file(path: Path, verbosity: int) -> Any:
@@ -2261,16 +2348,51 @@ def extract_turns_from_raw_text(raw_text: str, verbosity: int) -> list[Turn]:
     return turns
 
 
+def _normalize_flat_message(msg: Any) -> dict[str, Any]:
+    """Reshape one v2 flat export message into the nested {info, parts} shape.
+
+    The flat `opencode session export` shape carries the role in ``type`` and
+    the content either as ``text`` (user messages) or as a list of part dicts
+    under ``content`` (assistant messages). Mapping it onto the nested shape
+    lets the existing part loop in :func:`extract_opencode_turns` handle both
+    export shapes with one code path (D4).
+    """
+    info: dict[str, Any] = {}
+    parts: list[Any] = []
+    if isinstance(msg, dict):
+        info = {"role": msg.get("type")}
+        text = msg.get("text")
+        if isinstance(text, str) and text.strip():
+            parts.append({"type": "text", "text": text})
+        content = msg.get("content")
+        if isinstance(content, list):
+            parts.extend(p for p in content if isinstance(p, dict))
+        elif isinstance(content, str) and content.strip():
+            parts.append({"type": "text", "text": content})
+    return {"info": info, "parts": parts}
+
+
 def extract_opencode_turns(data: dict[str, Any], include_tools: bool, verbosity: int) -> list[Turn] | None:
     """
     Extract turns from opencode's native export format.
 
-    The opencode export has the structure:
-        { "info": {...}, "messages": [ { "info": {"role": ...}, "parts": [...] }, ... ] }
+    Two export shapes are recognized (D4):
+
+    - v1 nested (legacy `opencode export` output and :func:`db_export_session_data`)::
+
+          { "info": {...}, "messages": [ { "info": {"role": ...}, "parts": [...] }, ... ] }
+
+    - v2 flat (`opencode session export` output): each message carries the role
+      in ``type`` plus either ``text`` (user) or a list of part dicts under
+      ``content`` (assistant); normalized to the nested shape before parsing::
+
+          { "info": {...}, "messages": [ { "id": ..., "type": "user", "text": ... },
+                                         { "id": ..., "type": "assistant", "content": [...] }, ... ] }
 
     Each part has a "type":
         - "text": actual conversation content (the "text" field)
-        - "tool": tool call/result (has "tool", "state.input", "state.output")
+        - "reasoning": model reasoning (v2 flat exports; rendered as text)
+        - "tool": tool call/result (has "tool"/"name", "state.input", "state.output")
         - "step-start", "step-finish": bookkeeping (skip)
 
     Args:
@@ -2295,15 +2417,27 @@ def extract_opencode_turns(data: dict[str, Any], include_tools: bool, verbosity:
     if not isinstance(messages, list):
         return None
 
-    # Verify this looks like opencode format: first message should have info.role and parts.
-    if messages and not (
-        isinstance(messages[0], dict)
-        and isinstance(messages[0].get("info"), dict)
-        and isinstance(messages[0].get("parts"), list)
-    ):
+    # Verify this looks like a recognized opencode shape.
+    first = messages[0] if messages else None
+    nested = (
+        isinstance(first, dict)
+        and isinstance(first.get("info"), dict)
+        and isinstance(first.get("parts"), list)
+    )
+    flat = (
+        isinstance(first, dict)
+        and not nested
+        and isinstance(first.get("type"), str)
+        and "parts" not in first
+    )
+    if messages and not (nested or flat):
         return None
 
-    log("Detected opencode native export format.", verbosity)
+    if flat:
+        log("Detected opencode v2 flat export format (session export).", verbosity)
+        messages = [_normalize_flat_message(m) for m in messages]
+    else:
+        log("Detected opencode native export format.", verbosity)
     turns: list[Turn] = []
 
     for msg_index, msg in enumerate(messages):
@@ -2326,13 +2460,14 @@ def extract_opencode_turns(data: dict[str, Any], include_tools: bool, verbosity:
 
             part_type = part.get("type", "")
 
-            if part_type == "text":
+            if part_type in ("text", "reasoning"):
                 text_value = part.get("text", "")
                 if isinstance(text_value, str) and text_value.strip():
                     text_chunks.append(text_value.strip())
 
             elif part_type == "tool" and include_tools:
-                tool_name = part.get("tool", "unknown")
+                # v1 parts name the tool under "tool"; v2 parts use "name".
+                tool_name = part.get("tool") or part.get("name") or "unknown"
                 state = part.get("state", {})
                 tool_input = state.get("input", {})
                 tool_output = state.get("output", "")
@@ -9391,12 +9526,22 @@ def db_export_session_data(session_id: str, conn) -> dict | None:
 
         {"info": {...}, "messages": [{"info": {"role": ...}, "parts": [...]}, ...]}
 
-    Messages are ordered by their creation time and each carries its parts,
-    also creation-ordered. Returns None if the session has no messages (nothing
-    to render). Uses the caller's already-open connection so it works inside a
-    stopped-OpenCode delete flow.
+    Schema-aware (D4): on a v2 database the LIVE tables are read
+    (``session_v2``/``session_message``/``session_part``, role from the ``type``
+    column, parts ordered by ``ordinal``); on v1 the legacy tables are read as
+    before. Messages are ordered by their creation time and each carries its
+    parts, also creation-ordered. Returns None if the session has no messages
+    (nothing to render). Uses the caller's already-open connection so it works
+    inside a stopped-OpenCode delete flow.
     """
     cursor = conn.cursor()
+    if oc_schema(cursor) == "v2":
+        return _db_export_session_data_v2(session_id, cursor)
+    return _db_export_session_data_v1(session_id, cursor)
+
+
+def _db_export_session_data_v1(session_id: str, cursor) -> dict | None:
+    """v1 branch of :func:`db_export_session_data`: legacy session/message/part."""
     # Session-level info (best-effort; renderers only need role-bearing messages).
     session_info: dict[str, Any] = {"id": session_id}
     try:
@@ -9456,6 +9601,94 @@ def db_export_session_data(session_id: str, conn) -> dict | None:
             except (ValueError, TypeError):
                 info_obj = {}
         messages.append({"info": info_obj, "parts": parts_by_msg.get(mid, [])})
+
+    return {"info": session_info, "messages": messages}
+
+
+def _db_export_session_data_v2(session_id: str, cursor) -> dict | None:
+    """v2 branch of :func:`db_export_session_data` (D4/D5/D6).
+
+    Reads the LIVE v2 tables: session info from ``session_v2``, messages from
+    ``session_message`` with the role taken from the ``type`` COLUMN (D5; the
+    v1 ``data.role`` JSON does not exist there), parts from ``session_part``
+    ordered by ``ordinal`` (D6; that table has no ``id`` column). Messages with
+    no ``session_part`` rows fall back to their own ``data`` JSON (``text`` for
+    user messages, a ``content`` list for assistant ones) so their text still
+    renders.
+    """
+    # Session-level info (best-effort; renderers only need role-bearing messages).
+    session_info: dict[str, Any] = {"id": session_id}
+    try:
+        cursor.execute(
+            "SELECT title, time_created, time_updated, directory FROM session_v2 WHERE id = ?",
+            (session_id,),
+        )
+        row = cursor.fetchone()
+        if row:
+            session_info.update({
+                "title": row[0],
+                "time": {"created": row[1], "updated": row[2]},
+                "directory": row[3],
+            })
+    except Exception:
+        pass
+
+    # Messages for this session, oldest first (role from the type COLUMN, D5).
+    try:
+        cursor.execute(
+            "SELECT id, type, data FROM session_message WHERE session_id = ? "
+            "ORDER BY time_created ASC, seq ASC, id ASC",
+            (session_id,),
+        )
+        msg_rows = cursor.fetchall()
+    except Exception:
+        return None
+    if not msg_rows:
+        return None
+
+    # Parts for this session, grouped by message_id, ordered by ordinal (D6).
+    parts_by_msg: dict[str, list[dict]] = {}
+    try:
+        cursor.execute(
+            "SELECT message_id, data FROM session_part WHERE session_id = ? "
+            "ORDER BY ordinal ASC, time_created ASC",
+            (session_id,),
+        )
+        for mid, pdata in cursor.fetchall():
+            if not pdata:
+                continue
+            try:
+                part_obj = json.loads(pdata)
+            except (ValueError, TypeError):
+                continue
+            if isinstance(part_obj, dict):
+                parts_by_msg.setdefault(mid, []).append(part_obj)
+    except Exception:
+        pass
+
+    messages: list[dict] = []
+    for mid, mtype, mdata in msg_rows:
+        info_obj: dict = {}
+        if mdata:
+            try:
+                loaded = json.loads(mdata)
+                if isinstance(loaded, dict):
+                    info_obj = loaded
+            except (ValueError, TypeError):
+                info_obj = {}
+        # D5: on v2 the role is the session_message.type column; the data JSON
+        # has no role, so the nested parser would see None without this.
+        info_obj["role"] = mtype
+        parts = parts_by_msg.get(mid, [])
+        if not parts:
+            # No session_part rows: fall back to the message's own data JSON.
+            content = info_obj.get("content")
+            if isinstance(content, list):
+                parts = [p for p in content if isinstance(p, dict)]
+            text = info_obj.get("text")
+            if isinstance(text, str) and text.strip():
+                parts.append({"type": "text", "text": text})
+        messages.append({"info": info_obj, "parts": parts})
 
     return {"info": session_info, "messages": messages}
 
@@ -19083,7 +19316,6 @@ def _run_main() -> None:
             # If --head or --tail, export and show exchanges.
             if args.head is not None or args.tail is not None:
                 print()
-                require_opencode()
                 session_dir = Path(session_data["project_dir"]) if session_data["project_dir"] else None
                 if session_dir and not session_dir.is_dir():
                     session_dir = None
@@ -19091,7 +19323,7 @@ def _run_main() -> None:
                 log("Exporting session for exchange preview...", verbosity)
                 with tempfile.TemporaryDirectory(prefix="orsession-") as td:
                     try:
-                        export_path = write_export_to_temp(
+                        export_path = export_session_for_recovery(
                             session_id=session_data["id"],
                             temp_dir=Path(td),
                             verbosity=verbosity,
@@ -19212,8 +19444,6 @@ def _run_main() -> None:
             print(f"Project: {_project_dir}")
         elif session_dir is not None:
             print(f"Directory: {session_dir}")
-
-        require_opencode()
 
         # Build list of target sessions
         target_sessions = []
@@ -19366,7 +19596,7 @@ def _run_main() -> None:
                     
                     if args.keep_temp:
                         temp_dir = Path(tempfile.mkdtemp(prefix="opencode-recovery-"))
-                        export_path = write_export_to_temp(
+                        export_path = export_session_for_recovery(
                             session_id=session.session_id,
                             temp_dir=temp_dir,
                             verbosity=verbosity,
@@ -19390,7 +19620,7 @@ def _run_main() -> None:
                         print(f"Temporary export preserved at: {color_cyan(str(export_path))}")
                     else:
                         with tempfile.TemporaryDirectory(prefix="opencode-recovery-") as td:
-                            export_path = write_export_to_temp(
+                            export_path = export_session_for_recovery(
                                 session_id=session.session_id,
                                 temp_dir=Path(td),
                                 verbosity=verbosity,
@@ -19495,7 +19725,7 @@ def _run_main() -> None:
                 print(color_bold(f"{session.title or '(untitled)'}"))
                 print(color_dim(f"  {session.session_id}  updated {format_timestamp(session.updated)}"))
 
-                export_path = write_export_to_temp(
+                export_path = export_session_for_recovery(
                     session_id=session.session_id,
                     temp_dir=temp_dir,
                     verbosity=verbosity,
