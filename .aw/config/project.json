@@ -1,0 +1,35 @@
+{
+  "schema_version": 2,
+  "preset": "private-target",
+  "role": "target",
+  "placements": {
+    "system": "target-tracked",
+    "config_project": "target-tracked",
+    "config_local": "target-ignored",
+    "state_durable": "target-ignored",
+    "state_runtime": "target-ignored",
+    "records": "target-tracked"
+  },
+  "git_policies": {},
+  "enabled_hosts": [
+    "opencode",
+    "claude",
+    "antigravity"
+  ],
+  "non_secret_consent": {},
+  "records_backend": "repository",
+  "cutovers": {
+    "spec_id6": "2026-12-06",
+    "dependency_schema": "2026-12-06",
+    "carrier_obligations": "2026-12-06",
+    "setid_length": "2026-12-06",
+    "prompt_id6": "2026-12-06",
+    "walkthrough_id6": "2026-12-06",
+    "release_gate_at_rest": "2026-12-06",
+    "graduation_ready": "2026-12-06",
+    "spec_requirement_ids": "2026-12-06",
+    "ipd_begin_receipt": "2026-12-06",
+    "ipd_plan_format": "2026-12-06",
+    "mnemonic_setid": "2026-12-06"
+  }
+}
