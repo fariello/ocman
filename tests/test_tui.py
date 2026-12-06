@@ -1340,7 +1340,7 @@ async def test_tui_prune_worker_error_is_surfaced_not_crashed(tui_db, monkeypatc
 
 # ---------------------------------------------------------------------------
 # Footer command bar + Doctor/Running/Config overlays + sidebar-pane toggle
-# (IPD 20260721-1925-01, TF-01..TF-15)
+# (IPD 20260721-tuifooterside-01, TF-01..TF-15)
 # ---------------------------------------------------------------------------
 @pytest.mark.anyio
 async def test_tui_footer_bar_buttons_present(tui_db):
@@ -1478,7 +1478,7 @@ async def test_tui_config_g_binding_and_quit_intact(tui_db):
 
 
 # ---------------------------------------------------------------------------
-# TUI polish batch (IPD 20260721-2138-01, PB-01..PB-10)
+# TUI polish batch (IPD 20260721-tuipolishbatch-01, PB-01..PB-10)
 # ---------------------------------------------------------------------------
 @pytest.mark.anyio
 async def test_tui_no_ctrl_m_binding_esc_dismisses(tui_db):
@@ -1679,7 +1679,7 @@ async def test_tui_log_prune_controls_visible(tui_db):
 
 
 # ---------------------------------------------------------------------------
-# TUI polish batch 3 (IPD 20260722-1800-01, B3-01..B3-11; B3-09 dropped)
+# TUI polish batch 3 (IPD 20260722-tuipolishb3-01, B3-01..B3-11; B3-09 dropped)
 # ---------------------------------------------------------------------------
 @pytest.mark.anyio
 async def test_tui_search_input_one_row(tui_db):
@@ -1770,7 +1770,7 @@ def test_tui_warn_glyph_has_trailing_space():
 
 
 # ---------------------------------------------------------------------------
-# TUI polish batch 4 (IPD 20260722-2026-01, B4-01..B4-06)
+# TUI polish batch 4 (IPD 20260722-tuipolishb4-01, B4-01..B4-06)
 # ---------------------------------------------------------------------------
 @pytest.mark.anyio
 async def test_tui_overlay_titles_no_ctrl_m(tui_db):
@@ -1868,7 +1868,7 @@ async def test_tui_search_matches_render_separate_lines(tui_db):
 
 
 # ---------------------------------------------------------------------------
-# TUI polish batch 5 (IPD 20260722-2146-01, B5-01..B5-08)
+# TUI polish batch 5 (IPD 20260722-tuipolishb5-01, B5-01..B5-08)
 # ---------------------------------------------------------------------------
 def test_tui_active_tab_css_blue():
     """B5-08: the active tab has a blue background rule."""
