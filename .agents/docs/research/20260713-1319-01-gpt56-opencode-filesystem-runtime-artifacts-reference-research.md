@@ -1,3 +1,8 @@
+---
+status: reference
+kind: reference-research
+---
+
 # OpenCode Filesystem, Configuration, Storage, and Runtime Artifacts Reference for ocman
 
 - **Research execution:** 2026-07-13 13:19 America/New_York (EDT)
