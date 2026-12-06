@@ -244,7 +244,7 @@ workflow-artifacts/
 #
 # Purpose: provide a RELIABLE way to keep a file or directory OUT of git even when it
 # lives inside a directory that agent directives would otherwise tell an agent to commit
-# (e.g. AGENTS.md / the .agents/plans lifecycle rules say IPDs live under .agents/plans/
+# (e.g. AGENTS.md / the .aw/records/plans/ lifecycle rules say IPDs live under .aw/records/plans/
 # and should be committed and moved pending -> executed). Some work is sensitive enough that
 # it must NOT be tracked or pushed (incident/remediation notes, scratch audits, local-only
 # working docs), yet it is convenient to keep it next to the related tracked files.
@@ -257,7 +257,7 @@ workflow-artifacts/
 # How to use:
 #   - A single file:      my-notes.untracked.md   audit.untracked.json   scratch.untracked
 #   - A whole directory:  put files under any dir whose name contains "untracked",
-#                         e.g. .agents/plans/pending/untracked/  or  foo.untracked/
+#                         e.g. .aw/records/plans/pending/untracked/  or  foo.untracked/
 #
 # IMPORTANT LIMITS (so this is not over-trusted):
 #   - This only affects files that are NOT already tracked. Gitignoring a pattern does NOT

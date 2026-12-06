@@ -1,92 +1,77 @@
-# IPD (ORCHESTRATOR): <short title of the coordinated change>
+---
+id: tmp1d6
+status: draft
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/tmp1d6.jsonl; use `aw show tmp1d6`; agents read .aw/AGENT_QUICKSTART.md -->
+# IPD: <short title of the coordinated change>
 
-- Date: <YYYY-MM-DD>
-- Concern: <the shared concern the child IPDs address>
-- Scope: ORCHESTRATOR for the ordered Set `<set-id>`. Defines the child sequence, dependencies, whole-Set completion criteria, and cross-IPD validation. It does NOT itself change files (each child does its own edits).
-- Status: to-review
-- Set: <set-id>
-- Order: 0
-- Author: <agent/model if known>
-
-<!--
-Use a `00` orchestrator when a change is too large for one IPD (see the size guidance in
-`ipd.md` / the ipd-spec: prefer <=5 steps; avoid >~10 steps or 12-18 items) OR has
-independently-executable phases that need coordination. The orchestrator itself makes no
-file edits; it sequences and validates the children. `NN=00` is reserved for it; children are
-`01+`, sharing this file's timestamp and `Set:` id.
--->
-
-## Workflow history
-
-- <YYYY-MM-DD> created (<agent/model>): why this work is an orchestrated Set rather than one IPD.
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Goal
 
-What the whole Set accomplishes and why it is split; one or two sentences.
-
-## Child IPDs, sequence, and dependencies
-
-Execute in Order. Each child is its own `/plan-review` + human approval + execution.
-
-| Order | File | What it does | Depends on |
-|-------|------|--------------|------------|
-| 01 | `<...-01-...>.md` | <bounded, single-concern change> | none |
-| 02 | `<...-02-...>.md` | <...> | 01 |
-| 03 | `<...-03-...>.md` | <...> | 01, 02 |
-
-## Completion criteria (the whole Set is done only when)
-
-- <each child executed + its own two checklists verified with evidence>
-- <cross-IPD validation below passes>
-- <suite green after each child and at the end; leak-clean; no em/en dashes>
-
-## Cross-IPD validation
-
-- Consistency: <the shared concepts/names/rules match across children; read them together and confirm no contradiction>.
-- No duplication/drift: <children supersede/update prior decisions in place rather than forking>.
-- Dependency correctness: <each child's declared prereq is real; a child does not use a later child's symbols>.
-- Size check: <each child stays within the size guidance>.
-
-## Deferred / out of scope (with reason)
-
-| Item | Axis | Reason | Later step |
-|------|------|--------|-----------|
-|      |      |        |           |
-
-## Scope check
-
-- Over-scope: none - this orchestrator only coordinates; the children make the bounded edits.
-- Under-scope: <what the Set as a whole MUST deliver, kept consistent by the cross-IPD validation>.
-
-## Required tests / validation
-
-How the whole Set is verified (per-child validation + the cross-IPD checks above). Run the suite after each child and at the end; paste ACTUAL output; leak-clean; no em/en dashes.
-
-## Open questions
-
-<Anything needing a human decision about the sequence/scope of the Set.>
+TODO: one or two sentences on what this plan achieves and why.
 
 ## Detailed Implementation Checklist (TODO)
 
-The orchestrator's "actions" are gating the children and running the cross-IPD checks.
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
-- [ ] **Child 01 executed** and its own checklists verified.
-- [ ] **Child 02 executed** (after its deps) and verified.
-- [ ] **Child 03 executed** (after its deps) and verified.
-- [ ] **Cross-IPD validation run** (consistency / no-drift / dependency correctness / size).
-- [ ] **Suite green** after the last child (paste actual output); leak-clean; no em/en dashes.
+### Task group 1: TODO
+
+- [ ] E-01 CONFIRM c0ch01 REACHED executed
+  - Depends on: none
+  - Expected outcome: TODO observable result.
+  - Execution state: pending
+
+Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids.
+
+## Child IPDs, sequence, and dependencies
+
+| Order | Id | File | What it does | Depends on |
+|---|---|---|---|---|
+| 01 | `c0ch01` | TODO child plan filename | TODO what it does. | none |
+
+## Completion criteria (the whole Set is done only when)
+
+- TODO: each whole-Set criterion, ending with "Owner: <child-id6>" naming the child plan that performs it.
+
+## Cross-IPD validation
+
+- TODO: each cross-child consistency check, naming the child plan (by id6) that performs it; a check no child performs needs a new child plan.
+
+## Deferred / out of scope (with reason)
+
+TODO: deferred / out of scope, with reason (or 'none').
+
+## Scope check
+
+- Over-scope: none.
+- Under-scope: TODO.
+
+## Required tests / validation
+
+TODO: this plan runs no tests; name the child plan (by id6) that performs the whole-Set measurement.
+
+## Open questions
+
+### OQ-01: TODO a question
+
+- Blocking: no
+- Status: open
+- Owner: none
+- Resolution or deferral rationale: TODO.
 
 ## Validation and cross-check (verify before reporting the Set complete)
 
-Each item maps to a checklist item above; provide concrete evidence.
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] Each child is in `.agents/plans/executed/` with `Status: executed` and its own Validation checklist verified; cite each.
-- [ ] Cross-IPD validation performed: quote the shared rule from each child and confirm they match; confirm dependencies were respected in execution order.
-- [ ] Paste the actual final `pytest` summary line; confirm leak-clean and no em/en dashes.
-- [ ] Report any child that is incomplete/blocked/unverified EXPLICITLY; do NOT mark the Set complete otherwise.
+- [ ] V-01 validates E-01
+  - Required evidence: TODO falsifiable evidence.
+  - Observed evidence:
+  - Result: pending
 
 ## Approval and execution gate
 
-This ORCHESTRATOR and each child MUST be reviewed and approved by a human before execution. The orchestrator is "executed" only when all children are executed and the cross-IPD validation passes. Do NOT mark the orchestrator or any child done or move it to `executed/` until every item in its own Validation and cross-check checklist is verified with concrete evidence; if any item cannot be completed, STOP and report.
+- Size assessment: standard
+- Cohesion rationale: not required
 
-Execution contract (per `.agents/plans/README.md` and `AGENTS.md`): commit ONLY files changed by each plan, path-scoped (`git commit -m msg -- <path>`), never `git add -A`/`-a`, never push; `git add` new files first. Paste ACTUAL runner output; never claim a pass not run. No em or en dashes in authored Markdown. STOP and report if execution exceeds a plan's scope. Never create or push a tag / Release / PyPI upload.
+TODO: approval + execution gate prose (execution contract, post-gate lifecycle move).

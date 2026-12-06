@@ -12,7 +12,7 @@ still hold afterward, move in reversible steps, verify at each.
 ## What it produces (and does not)
 
 - Produces: a dated IPD in the project's pending plans directory (default
-  `.agents/plans/pending/`), through the normal IPD -> plan-review -> approve -> execute
+  `.aw/records/plans/pending/`, or legacy `.agents/plans/pending/`), through the normal IPD -> plan-review -> approve -> execute
   pipeline.
 - Does NOT: change code, run the migration, or move the IPD out of pending. Investigating
   and writing the plan (and its run record) is not "executing".
@@ -37,11 +37,11 @@ still hold afterward, move in reversible steps, verify at each.
    - **Data migrations:** dry-run, backup, and reversibility explicitly addressed.
 5. **Risk and rollback:** the highest-risk stages, the point of no return (if any, flag it
    loudly), and the rollback for each stage.
-6. **Write the IPD** with the structure below and place it in pending/. Set its front-matter
-   `Status: to-review` (or `draft` if deliberately a stub) and add a `## Workflow history`
-   line (`- <date> /migrate (<agent/model>): assessed migration; emitted IPD`). **Commit**
-   the IPD and NEVER push (commit-only). Recommend `plan-review` before execution given the
-   risk.
+6. **Write the IPD** with the structure below in pending/ using `aw ipd scaffold`, then
+   transition it with `aw ipd set to-review <id6> --message "/migrate (<agent/model>): assessed
+   migration; emitted IPD"` (or keep it `draft` if deliberately a stub; never hand-edit front
+   matter or add a `## Workflow history` section). **Commit** the IPD (and its metadata log)
+   and NEVER push (commit-only). Recommend `plan-review` before execution given the risk.
 7. **Closing report.** End by presenting the shared closing report
    (`../assess/templates/closing-report.md`): the artifact CREATED (the IPD path), or - if you
    concluded the migration should not proceed and wrote no IPD - that none was created and why,

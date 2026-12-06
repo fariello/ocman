@@ -46,13 +46,14 @@ Running all concerns is expensive (many deep passes). Before running anything:
    - **Surface conflicts:** where two concerns pull in opposite directions (e.g. a
      performance change vs. a readability change), name the trade-off and recommend.
 4. **Emit ONE consolidated IPD** into the project's pending plans directory (default
-   `.agents/plans/pending/`): a single prioritized, cross-concern plan, with findings
-   grouped by priority and each tagged with its originating concern(s). Set the IPD's
-   front-matter `Status: to-review` and add ONE `## Workflow history` line that NAMES the
-   concerns rolled up: `- <date> /assess-all (<agent/model>): rolled up <concerns>; proposed
-   N changes` (a single consolidated IPD carries a single Status and one history line, not
-   per-concern sub-entries).
-5. **Write a rollup run record** under `workflow-artifacts/assess-all/<RUN_ID>/`:
+   `.aw/records/plans/pending/`): create it with `aw ipd scaffold` as a single prioritized,
+   cross-concern plan, with findings grouped by priority and each tagged with its originating
+   concern(s). Transition it to `to-review` with `aw ipd set to-review <id6> --message
+   "/assess-all (<agent/model>): rolled up <concerns>; proposed N changes"`, which updates
+   the plan's metadata log and `status` mirror (never hand-edit front matter or add a
+   `## Workflow history` section; a single consolidated IPD carries one status transition and
+   one log entry, not per-concern sub-entries).
+5. **Write a rollup run record** under `.aw/workflow-artifacts/assess-all/<RUN_ID>/`:
    the consolidated report, the resolved scope and cost, and links to any per-concern run
    records produced along the way.
 6. It does NOT change code and does NOT execute the plan (the assess contract). **Commit**

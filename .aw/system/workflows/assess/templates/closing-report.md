@@ -6,7 +6,7 @@ user always knows exactly what was written (or that nothing was) and what to do 
 the single canonical definition (GUIDING_PRINCIPLES P8, P2 honest reporting, P3
 self-documenting); the producing workflows reference it rather than restating it. It lives
 here as the anchor producer's shared template; other producers reference it by this path
-(`.agents/workflows/assess/templates/closing-report.md`).
+(`.aw/system/workflows/assess/templates/closing-report.md`).
 
 The report has two required parts and one branch:
 
@@ -26,8 +26,8 @@ The report has two required parts and one branch:
 
 ```
 Created:
-  IPD:        .agents/plans/pending/20260722-1430-01-<slug>.md
-  Run record: workflow-artifacts/assess-security/20260722-143012/
+  IPD:        .aw/records/plans/pending/20260722-1430-01-<slug>.md
+  Run record: .aw/workflow-artifacts/assess-security/20260722-143012/
 
 Next steps:
   1. Review the IPD (optionally run /plan-review on it).
@@ -40,7 +40,7 @@ Next steps:
 Created: none.
 Reason:  assessed <concern> across <scope> and found nothing that warrants a plan; the
          current state is adequate. A run record was still written for the audit trail.
-  Run record: workflow-artifacts/assess-security/20260722-143012/
+  Run record: .aw/workflow-artifacts/assess-security/20260722-143012/
 
 Next steps:
   - No action required. Re-run this assessment after relevant changes if you want a fresh check.
