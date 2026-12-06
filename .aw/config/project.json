@@ -40,5 +40,8 @@
     "ipd_plan_format": "2026-12-06",
     "mnemonic_setid": "2026-12-06"
   },
-  "metadata_schema": 2
+  "metadata_schema": 2,
+  "artifact_ids": {
+    "issuance_mode": "id10"
+  }
 }
