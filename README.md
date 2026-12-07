@@ -4,6 +4,8 @@
 
 While it retains powerful capabilities for extracting and compacting crashed or bloated session transcripts, `ocman` serves as a complete database, configuration, and system maintenance manager for your OpenCode environment.
 
+> **OpenCode version compatibility:** `ocman` auto-detects the OpenCode database schema generation and supports both the classic v1 layout (`session`/`message`/`part`) and the v2.4.5+ layout (`session_v2`/`session_message`/`session_part`, where the message role lives in a column and the `storage/session_diff` sidecar is gone). Reads, cleanup, orphan detection, backups, and recovery all target the correct live tables, and v2 recovery uses a DB-first export with `opencode session export` as a fixed fallback. Nothing to configure; `ocman doctor` reports the detected generation.
+
 ---
 
 ## Why ocman? (it actually reclaims the space)

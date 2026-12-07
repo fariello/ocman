@@ -20,6 +20,7 @@ from ocman import (
     estimate_cost,
     call_compaction_api,
     write_export_to_temp,
+    export_session_for_recovery,
     load_export_file,
     filter_conversation_turns,
     consolidate_turns,

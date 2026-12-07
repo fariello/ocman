@@ -2,11 +2,15 @@
 
 ## [Unreleased]
 
+### Fixed
+- **OpenCode v2 compatibility: no more `no such table` crashes, stale reads, or orphan false positives.** OpenCode v2 moved live session data into `session_v2`/`session_message`/`session_part` (the legacy `session`/`message`/`part` survive only as frozen migration leftovers), removed `session_input`/`session_context_epoch` and the `storage/session_diff` sidecar, and replaced `opencode export` with `opencode session export`. ocman now detects the schema generation and routes every read, delete, recovery, and doctor path through a single resolver. `db clean`, `clean-orphans`, `session delete`, and `backup` no longer die with `no such table: session_input` on v2 (v1-only tables are guarded, and an unrecognized schema fails closed with a clear error). `db info`, `spend`, `disk`, `search`, and `list sessions` read the live v2 tables instead of data frozen at migration time. `doctor`'s orphan check no longer flags tens of thousands of live v2 rows as orphaned or recommends a destructive `clean-orphans` against them. Recovery (`session recover`, `session show --head/--tail`, `session compact`, and the TUI transcript tab) works on v2 via a DB-first schema-aware export, with a fixed `opencode session export` subprocess fallback and a flat-shape parser, and never returns a silent empty transcript.
+
 ### Added
 - **`list running`/`lr` surfaces controlling TTY and uses borderless layout.** `ocman list running` now displays a `TTY` column (showing e.g. `pts/3` or `no tty` when detached) right after `User`, and uses a borderless table layout to save horizontal space.
 - **`ocman kill --no-tty` reaps detached instances.** Adds a `--no-tty` flag to `ocman kill` that targets all own-user OpenCode instances without an active controlling terminal as a single batch (single preview + confirm, non-interactive friendly). Mutually exclusive with a PID or PATTERN positional.
 - **Reliable active session attribution in `ocman lr -l`/`--long`.** `ocman list running --long` (short: `-l`) now correlates running processes to `opencode.log` `run=<uuid>` entries by `/proc/<pid>` start time to surface the reliable active session ID and title (`log-active`), with fallback to the argv/cwd guess.
 - **`-l` short alias for `ocman lr --long`.** `ocman list running` accepts `-l` as a short alias for `--long`.
+- **Schema-generation detection in `db info` and `doctor`.** A single resolver (`oc_schema` plus the `_session_table`/`_message_table`/`_part_table` effective-table helpers) identifies the OpenCode schema (`v2` when `session_v2` and `session_message` both exist, `v1` when `session` exists, otherwise unrecognized) and is surfaced as a `schema` field in `db_schema_fingerprint` and in the doctor schema check. Every read, delete, recovery, and doctor path routes through it, so schema knowledge lives in exactly one place. v1 schema support is preserved unchanged.
 
 ## [1.3.0] - 2026-07-21
 

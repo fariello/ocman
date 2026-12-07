@@ -36,6 +36,7 @@ from .core import (
     estimate_cost,
     call_compaction_api,
     write_export_to_temp,
+    export_session_for_recovery,
     load_export_file,
     extract_turns_from_export,
     filter_conversation_turns,
@@ -1732,8 +1733,8 @@ class OrsessionApp(App):
                     return  # Cancelled by another selection
                 
                 try:
-                    # Run export subprocess
-                    export_path = write_export_to_temp(
+                    # Run export subprocess (DB-first, subprocess fallback)
+                    export_path = export_session_for_recovery(
                         session_id=session_id,
                         temp_dir=self.temp_dir,
                         verbosity=0

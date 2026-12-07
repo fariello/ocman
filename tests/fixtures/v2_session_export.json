@@ -1,0 +1,122 @@
+{
+  "info": {
+    "id": "ses_v2export001",
+    "projectID": "proj_v2",
+    "agent": "build",
+    "model": {
+      "id": "test-model",
+      "providerID": "test-provider",
+      "variant": null
+    },
+    "cost": 0.02,
+    "tokens": {
+      "input": 120,
+      "output": 60,
+      "reasoning": 15,
+      "cache": {
+        "read": 8,
+        "write": 3
+      }
+    },
+    "outcome": "succeeded",
+    "time": {
+      "created": 1796487229065,
+      "updated": 1796489873513
+    },
+    "title": "v2 flat export fixture session",
+    "location": {
+      "directory": "/home/me/proj"
+    }
+  },
+  "messages": [
+    {
+      "id": "msg_v2_u1",
+      "time": {
+        "created": 1796487229130
+      },
+      "text": "Please add a hello function.",
+      "files": [],
+      "agents": [],
+      "type": "user"
+    },
+    {
+      "id": "msg_v2_a1",
+      "time": {
+        "created": 1796487230000
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "test-model",
+        "providerID": "test-provider",
+        "variant": null
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Sure, here is a hello function."
+        },
+        {
+          "type": "tool",
+          "call_id": "call_v2_1",
+          "name": "write",
+          "state": {
+            "input": {
+              "path": "hello.py"
+            },
+            "output": "wrote 3 lines to hello.py"
+          }
+        }
+      ],
+      "snapshot": null,
+      "finish": "stop",
+      "rawFinish": "stop",
+      "cost": 0.02,
+      "tokens": {
+        "input": 120,
+        "output": 60
+      }
+    },
+    {
+      "id": "msg_v2_u2",
+      "time": {
+        "created": 1796487300000
+      },
+      "text": "Thanks, now run the tests.",
+      "files": [],
+      "agents": [],
+      "type": "user"
+    },
+    {
+      "id": "msg_v2_a2",
+      "time": {
+        "created": 1796487305000
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "test-model",
+        "providerID": "test-provider",
+        "variant": null
+      },
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "I should confirm the tests passed."
+        },
+        {
+          "type": "text",
+          "text": "All tests pass."
+        }
+      ],
+      "snapshot": null,
+      "finish": "stop",
+      "rawFinish": "stop",
+      "cost": 0.0,
+      "tokens": {
+        "input": 0,
+        "output": 10
+      }
+    }
+  ]
+}
