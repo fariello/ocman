@@ -458,4 +458,4 @@ OpenCode v2.4.5 changed the session storage layout: live data moved from `sessio
 
 - **Per-call-site schema branching:** rejected. It scatters schema knowledge across ~100 SQL sites and lets it drift. The resolver keeps it in exactly one place.
 - **Rewiring every recovery caller to the new `opencode session export` contract:** rejected. Recovery is shared by CLI recover, `session show --head/--tail`, the TUI transcript tab, and delete-time extraction. Keeping the export-file (nested shape) contract and making the DB export schema-aware avoids rewiring every caller while still fixing the broken subprocess path as the fallback.
-- **One-shot big-bang v2 rewrite:** rejected in favor of phased P0 safety -> P1 schema detection -> P2 recovery -> P3 read paths, each with its own red-first test and review gate. See `.agents/plans/executed/20261205-1751-01-ocman-v2-compat-ipd.md`.
+- **One-shot big-bang v2 rewrite:** rejected in favor of phased P0 safety -> P1 schema detection -> P2 recovery -> P3 read paths, each with its own red-first test and review gate.

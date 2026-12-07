@@ -137,8 +137,7 @@ path routes through it:
   tables, so live v2 rows are never flagged orphaned and `clean-orphans` never deletes them.
 
 v1 schema support is preserved. The resolver is the single place that holds schema
-knowledge (see `.agents/plans/executed/20261205-1751-01-ocman-v2-compat-ipd.md` and
-`DECISIONS.md`).
+knowledge (see `DECISIONS.md`).
 
 ## Cross-cutting design patterns
 
