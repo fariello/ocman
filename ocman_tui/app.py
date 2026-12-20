@@ -50,6 +50,8 @@ from .core import (
     human_size_local,
     get_file_size_local,
     SESSION_RELATIONAL_TABLES,
+    _resolve_session_table,
+    _active_session_tables,
     get_db_path,
     truncate_turns_by_interactions,
     truncate_turns_by_lines,
@@ -276,35 +278,42 @@ class DeletionSafetyModal(_EscCancelMixin, ModalScreen[Optional[dict]]):
             return
 
         conn = None
+        active_tables = list(SESSION_RELATIONAL_TABLES)
         try:
             conn = sqlite3.connect(str(db_path))
             cursor = conn.cursor()
-            
+            stbl = _resolve_session_table(cursor)
+            active_tables = _active_session_tables(cursor)
+
             # Recursive session search
-            cursor.execute("""
+            cursor.execute(f"""
                 WITH RECURSIVE session_tree(id) AS (
-                    SELECT id FROM session WHERE id = ?
+                    SELECT id FROM {stbl} WHERE id = ?
                     UNION
-                    SELECT s.id FROM session s JOIN session_tree st ON s.parent_id = st.id
+                    SELECT s.id FROM {stbl} s JOIN session_tree st ON s.parent_id = st.id
                 )
                 SELECT id FROM session_tree;
             """, (self.session_id,))
             session_ids = [row[0] for row in cursor.fetchall()]
-            
-            # Get table counts
-            placeholders = ",".join("?" for _ in session_ids)
-            for table, col in SESSION_RELATIONAL_TABLES:
-                cursor.execute(f"SELECT COUNT(*) FROM {table} WHERE {col} IN ({placeholders})", session_ids)
-                self.counts[table] = cursor.fetchone()[0]
 
-            # Get session details
-            cursor.execute(f"SELECT id, title, parent_id FROM session WHERE id IN ({placeholders})", session_ids)
-            for row in cursor.fetchall():
-                self.descendants_info.append({
-                    "id": row[0],
-                    "title": row[1] or "(untitled)",
-                    "parent_id": row[2]
-                })
+            # Get table counts
+            if session_ids:
+                placeholders = ",".join("?" for _ in session_ids)
+                for table, col in active_tables:
+                    cursor.execute(f"SELECT COUNT(*) FROM {table} WHERE {col} IN ({placeholders})", session_ids)
+                    self.counts[table] = cursor.fetchone()[0]
+
+                # Get session details
+                cursor.execute(f"SELECT id, title, parent_id FROM {stbl} WHERE id IN ({placeholders})", session_ids)
+                for row in cursor.fetchall():
+                    self.descendants_info.append({
+                        "id": row[0],
+                        "title": row[1] or "(untitled)",
+                        "parent_id": row[2]
+                    })
+            else:
+                for table, _col in active_tables:
+                    self.counts[table] = 0
         except Exception as e:
             self.app.notify(f"Failed to gather deletion details: {e}", severity="error")
             self.dismiss(None)
@@ -332,7 +341,7 @@ class DeletionSafetyModal(_EscCancelMixin, ModalScreen[Optional[dict]]):
         self.query_one("#lbl-del-hierarchy", Static).update(hierarchy_text)
 
         rows_text = ""
-        for table, col in SESSION_RELATIONAL_TABLES:
+        for table, col in active_tables:
             count = self.counts.get(table, 0)
             rows_text += f"  {table:<25}: {count:,}\n"
         self.query_one("#lbl-del-db-rows", Static).update(rows_text)
@@ -405,10 +414,13 @@ class ProjectDeletionSafetyModal(_EscCancelMixin, ModalScreen[Optional[dict]]):
             return
 
         conn = None
+        active_tables = list(SESSION_RELATIONAL_TABLES)
         try:
             conn = sqlite3.connect(str(db_path))
             cursor = conn.cursor()
-            
+            stbl = _resolve_session_table(cursor)
+            active_tables = _active_session_tables(cursor)
+
             # Fetch project directory/name details
             cursor.execute("SELECT name, worktree FROM project WHERE id = ?", (self.project_id,))
             row = cursor.fetchone()
@@ -419,34 +431,34 @@ class ProjectDeletionSafetyModal(_EscCancelMixin, ModalScreen[Optional[dict]]):
             )
 
             # Recursive session search (all sessions associated with the project and any child subagent sessions)
-            cursor.execute("""
+            cursor.execute(f"""
                 WITH RECURSIVE session_tree(id) AS (
-                    SELECT id FROM session WHERE project_id = ?
+                    SELECT id FROM {stbl} WHERE project_id = ?
                     UNION
-                    SELECT s.id FROM session s JOIN session_tree st ON s.parent_id = st.id
+                    SELECT s.id FROM {stbl} s JOIN session_tree st ON s.parent_id = st.id
                 )
                 SELECT id FROM session_tree;
             """, (self.project_id,))
             session_ids = [r[0] for r in cursor.fetchall()]
-            
+
             # Get table counts
             if session_ids:
                 placeholders = ",".join("?" for _ in session_ids)
-                for table, col in SESSION_RELATIONAL_TABLES:
+                for table, col in active_tables:
                     cursor.execute(f"SELECT COUNT(*) FROM {table} WHERE {col} IN ({placeholders})", session_ids)
                     self.counts[table] = cursor.fetchone()[0]
 
                 # Get session details
-                cursor.execute(f"SELECT id, title FROM session WHERE id IN ({placeholders})", session_ids)
+                cursor.execute(f"SELECT id, title FROM {stbl} WHERE id IN ({placeholders})", session_ids)
                 for r in cursor.fetchall():
                     self.descendants_info.append({
                         "id": r[0],
                         "title": r[1] or "(untitled)"
                     })
             else:
-                for table, col in SESSION_RELATIONAL_TABLES:
+                for table, col in active_tables:
                     self.counts[table] = 0
-            
+
         except Exception as e:
             self.app.notify(f"Failed to gather project deletion details: {e}", severity="error")
             self.dismiss(None)
@@ -476,7 +488,7 @@ class ProjectDeletionSafetyModal(_EscCancelMixin, ModalScreen[Optional[dict]]):
         self.query_one("#lbl-del-hierarchy", Static).update(hierarchy_text)
 
         rows_text = ""
-        for table, col in SESSION_RELATIONAL_TABLES:
+        for table, col in active_tables:
             count = self.counts.get(table, 0)
             rows_text += f"  {table:<25}: {count:,}\n"
         rows_text += f"  {'project':<25}: 1\n"
@@ -2199,14 +2211,15 @@ class OrsessionApp(App):
             ids = list(session_ids)
             if expand_descendants:
                 cursor = conn.cursor()
+                stbl = _resolve_session_table(cursor)
                 expanded: list = []
                 for sid in ids:
                     cursor.execute(
-                        """
+                        f"""
                         WITH RECURSIVE session_tree(id) AS (
-                            SELECT id FROM session WHERE id = ?
+                            SELECT id FROM {stbl} WHERE id = ?
                             UNION
-                            SELECT s.id FROM session s JOIN session_tree st ON s.parent_id = st.id
+                            SELECT s.id FROM {stbl} s JOIN session_tree st ON s.parent_id = st.id
                         )
                         SELECT id FROM session_tree;
                         """,
@@ -2247,7 +2260,8 @@ class OrsessionApp(App):
             if sqlite3 and db_path.exists():
                 conn = sqlite3.connect(str(db_path))
                 cursor = conn.cursor()
-                cursor.execute("SELECT title, time_created, time_updated FROM session WHERE id = ?", (session_id,))
+                stbl = _resolve_session_table(cursor)
+                cursor.execute(f"SELECT title, time_created, time_updated FROM {stbl} WHERE id = ?", (session_id,))
                 row = cursor.fetchone()
                 if row:
                     session_title = row[0] or "Untitled"

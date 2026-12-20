@@ -29,6 +29,8 @@ from ..core import (
     human_size_local,
     get_file_size_local,
     db_list_sessions,
+    _resolve_session_table,
+    _resolve_message_part_tables,
 )
 
 class TextualLogRedirector(io.TextIOBase):
@@ -318,9 +320,11 @@ class DatabaseAdminWidget(Static):
             try:
                 conn = sqlite3.connect(str(db_path))
                 cursor = conn.cursor()
+                stbl = _resolve_session_table(cursor)
+                msg_tbl, part_tbl = _resolve_message_part_tables(cursor)
                 cursor.execute("SELECT COUNT(*) FROM project"); proj_cnt = cursor.fetchone()[0]
-                cursor.execute("SELECT COUNT(*) FROM session"); sess_cnt = cursor.fetchone()[0]
-                for tbl, dst in (("message", "msg"), ("part", "part")):
+                cursor.execute(f"SELECT COUNT(*) FROM {stbl}"); sess_cnt = cursor.fetchone()[0]
+                for tbl, dst in ((msg_tbl, "msg"), (part_tbl, "part")):
                     try:
                         cursor.execute(f"SELECT COUNT(*) FROM {tbl}")
                         n = cursor.fetchone()[0]
@@ -334,8 +338,8 @@ class DatabaseAdminWidget(Static):
                 cursor.execute("PRAGMA page_size"); page_size = cursor.fetchone()[0]
                 cursor.execute("PRAGMA page_count"); page_count = cursor.fetchone()[0]
                 cursor.execute("PRAGMA freelist_count"); freelist = cursor.fetchone()[0]
-                # Largest table by row count among the known tables.
-                counts = {"project": proj_cnt, "session": sess_cnt, "message": msg_cnt, "part": part_cnt}
+                # Largest table by row count among the active schema tables.
+                counts = {"project": proj_cnt, stbl: sess_cnt, msg_tbl: msg_cnt, part_tbl: part_cnt}
                 if any(counts.values()):
                     name, cnt = max(counts.items(), key=lambda kv: kv[1])
                     largest = f"{name} ({cnt:,} rows)"

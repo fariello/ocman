@@ -79,6 +79,10 @@ from ocman import (
     cli_clean_backups,
     db_search_sessions,
     cli_filter,
+    _resolve_session_table,
+    _resolve_message_part_tables,
+    _active_session_tables,
+    _table_exists,
 )
 
 expand_config_refs = expand_env_vars
