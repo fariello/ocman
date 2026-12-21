@@ -41,7 +41,7 @@ not by the fidelity label:
 
 - born `auto-approved` only when the correction is fully specified, has zero open questions,
   corrects already-reviewed work, and is LOW-COMPLEXITY/low-risk (add the
-  `auto-approved by /verify-execution <date>; not human-reviewed` Approval line + a rationale in
+  `auto-approved by /aw-verify-execution <date>; not human-reviewed` Approval line + a rationale in
   Workflow history);
 - otherwise born `to-review`;
 - `auto-approved` is set by THIS checker, never by an executor fast-tracking its own work; an

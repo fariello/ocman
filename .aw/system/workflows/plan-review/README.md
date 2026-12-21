@@ -2,13 +2,13 @@
 
 Pre-execution plan reviewer: review and improve a proposed Implementation Plan Document
 (IPD) before any code is written, fixing issues in the plan itself. The plan-time sibling
-of `release-review`. Run `/plan-review [path]`, or from any agent: "read and execute
+of `release-review`. Run `/aw-plan-review [path]`, or from any agent: "read and execute
 `.aw/system/workflows/plan-review/plan-review.md`".
 
 ## Pre-change baseline commit
 
 - Baseline commit: `bb094ca8ab37a04dec9f7aa431551d4c70764b86`
-- This is the `/plan-review` that Order 09's pilot uses for the current-review method (read it with `git show bb094ca8ab37a04dec9f7aa431551d4c70764b86:.aw/system/workflows/plan-review/plan-review.md`).
+- This is the `/aw-plan-review` that Order 09's pilot uses for the current-review method (read it with `git show bb094ca8ab37a04dec9f7aa431551d4c70764b86:.aw/system/workflows/plan-review/plan-review.md`).
 
 ## Instruction bytes sent per tier
 
@@ -16,11 +16,11 @@ Instruction bytes measured with `wc -c` over the files named in each tier's chec
 
 | Tier | Checklist files | Measured bytes | Delta vs pre-change (48,108 bytes) |
 |---|---|---|---|
-| `simple` (without R3) | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `q-quick-risk.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 37,369 | -10,739 bytes (-22.3%) |
-| `simple` (with R3 short) | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `q-quick-risk.md`, `r3-security.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 38,568 | -9,540 bytes (-19.8%) |
-| `standard` | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `r1-references.md`, `r2-executability.md`, `r3-security.md`, `r4-engineering.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 55,590 | +7,482 bytes (+15.6%) |
-| `complex` | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `r1-references.md`, `r2-executability.md`, `r3-security.md`, `r4-engineering.md`, `r5-personas.md`, `r6-decomposition.md`, `r7-cross-plan.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 57,923 | +9,815 bytes (+20.4%) |
-| `orchestrator` | `_kernel.md`, `p-proofread.md`, `r1-references.md`, `r2-executability.md`, `r7-cross-plan.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 49,767 | +1,659 bytes (+3.4%) |
+| `simple` (without R3) | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `q-quick-risk.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 41,559 | -6,549 bytes (-13.6%) |
+| `simple` (with R3 short) | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `q-quick-risk.md`, `r3-security.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 42,758 | -5,350 bytes (-11.1%) |
+| `standard` | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `r1-references.md`, `r2-executability.md`, `r3-security.md`, `r4-engineering.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 61,171 | +13,063 bytes (+27.2%) |
+| `complex` | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `r1-references.md`, `r2-executability.md`, `r3-security.md`, `r4-engineering.md`, `r5-personas.md`, `r6-decomposition.md`, `r7-cross-plan.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 64,569 | +16,461 bytes (+34.2%) |
+| `orchestrator` | `_kernel.md`, `p-proofread.md`, `r1-references.md`, `r2-executability.md`, `r7-cross-plan.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 55,334 | +7,226 bytes (+15.0%) |
 
 ## Old-to-new section map
 

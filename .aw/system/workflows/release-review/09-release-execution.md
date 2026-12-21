@@ -55,7 +55,8 @@ Derive the concrete commands for each step from the repository: `README`/`CONTRI
 
 - Push the release branch to its remote, using the exact remote + branch + ref recorded in
   `11-push-plan.md` (that artifact is the confirmed push target). If there are multiple remotes or
-  any ambiguity (e.g. `origin` vs `upstream`, a fork), STOP and require an explicit human choice;
+  any ambiguity (e.g. `origin` vs `upstream`, a fork), STOP and require an explicit human choice
+  by reading and following `../askme/askme.md` (one decision at a time with explicit consequences);
   never guess a default remote.
 - CONDITIONAL GO: do not push on a bare conditional. The named conditions must be met and the human
   must re-approve with an explicit GO first; then push.
@@ -92,7 +93,7 @@ a parallel audit lane (lanes must not push), consistent with `00-run-protocol.md
 
 ### 5. Tag the release (each externally-visible action is a separate, default-NO confirmation)
 
-You entered Section 9 via a rung chosen in Section 8: **B (release candidate)** or **C (full release)**. Never bundle the actions below under one "yes"; confirm each one explicitly, defaulting to NO, naming its exact consequence. A bare `vX.Y.Z` tag means "intended for a registry release"; a candidate MUST be `vX.Y.Z-rc.N` (a pre-release the resolver emits as PEP 440 `X.Y.ZrcN`, which pip does not install without `--pre`). Tags are ALWAYS annotated (signed if the project signs tags), never lightweight.
+You entered Section 9 via a rung chosen in Section 8: **B (release candidate)** or **C (full release)**. Never bundle the actions below under one "yes"; you must read and follow `../askme/askme.md` for each separate, default-NO external confirmation below (tag, push, and GitHub Release), asking one decision at a time with its exact consequences. A bare `vX.Y.Z` tag means "intended for a registry release"; a candidate MUST be `vX.Y.Z-rc.N` (a pre-release the resolver emits as PEP 440 `X.Y.ZrcN`, which pip does not install without `--pre`). Tags are ALWAYS annotated (signed if the project signs tags), never lightweight.
 
 - **Tag?** "Create annotated tag `<vX.Y.Z-rc.N>` (rung B) or `<vX.Y.Z>` (rung C)?" If a stale/lightweight tag for this exact version exists locally, delete that local tag first. Then `git tag -a <ref> -m "Release <ref>"`.
 - **Push the tag/commit?** Separate confirmation, default NO, even for a candidate: "Push `<ref>` to `<remote>`?" Preserve the multi-remote STOP rule above (never guess a remote). A candidate that is only tagged locally is fully reversible; pushing it is not.

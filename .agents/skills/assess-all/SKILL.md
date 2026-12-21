@@ -1,6 +1,6 @@
 ---
 name: assess-all
-description: Use when the user asks to assess-all (Cross-concern rollup: run the assess family (all, a group, or a subset - confirms scope and cost first) and synthesize ONE prioritized, de-duplicated, cross-concern IPD plus a rollup record, instead of many separate IPDs. The broad propose-a-plan review (release-review is the broad fix-in-place review). Reuses the lenses as the single source of truth). Do not use for unrelated requests or when no assess-all action was requested.
+description: Use when the user invokes /aw-assess-all or asks to assess-all (Cross-concern rollup: run the assess family (all, a group, or a subset - confirms scope and cost first) and synthesize ONE prioritized, de-duplicated, cross-concern IPD plus a rollup record, instead of many separate IPDs. The broad propose-a-plan review (release-review is the broad fix-in-place review). Reuses the lenses as the single source of truth). Do not use for unrelated requests or when no assess-all action was requested.
 semantic-digest: df9ae16beb1ddab32e76bb82fd6ca7e7806194c8fbb147a7558938ecd352d993
 ---
 

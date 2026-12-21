@@ -1,6 +1,6 @@
 ---
 name: research
-description: Use when the user asks to research (Research prompt producer: turns a research topic into a house-conformant, upload-ready research handoff prompt (a `.prompt.md`) staged in `.aw/records/prompts/pending/`). Do not use for unrelated requests or when no research action was requested.
+description: Use when the user invokes /aw-research or asks to research (Research prompt producer: turns a research topic into a house-conformant, upload-ready research handoff prompt (a `.prompt.md`) staged in `.aw/records/prompts/pending/`). Do not use for unrelated requests or when no research action was requested.
 semantic-digest: 18d21a05d32658484f8c8201984e37aa779c880554fd1d5c9c758fdca3e320d6
 ---
 

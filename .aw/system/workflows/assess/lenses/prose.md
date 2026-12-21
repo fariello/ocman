@@ -66,7 +66,10 @@ of the implication; and unsupported or overstated claims.
 ## Two modes (the author chooses; default is assess)
 
 Prose edits are voice-bearing and often numerous, so this lens supports two modes.
-Infer the mode from `$ARGUMENTS` (e.g. an `interactive` flag) or ask if unclear.
+Infer the mode from `$ARGUMENTS` (e.g. an `interactive` flag). If `$ARGUMENTS` does not
+specify the mode and it is unclear, you must read and follow `../../askme/askme.md` to ask
+the author to choose between assess mode and interactive mode (one decision at a time, with
+clear options and consequences).
 
 - **Assess mode (default; consistent with the other assess-* lenses):** produce an IPD
   and run record. Because a repo-wide prose pass can surface hundreds of small nits,
@@ -78,10 +81,12 @@ Infer the mode from `$ARGUMENTS` (e.g. an `interactive` flag) or ask if unclear.
 - **Interactive mode (opt-in, author-in-the-loop):** walk the author through changes
   conversationally - show a passage, propose a revision, let them accept, edit, or skip
   - preserving voice at each step (this is where the toolkit's "read it yourself, remove
-  any sentence you would not stand behind" discipline actually happens). Work
-  surface-by-surface or file-by-file. Still record a run record of what was changed;
-  in interactive mode you MAY apply accepted edits directly (with the user confirming
-  each), which is the one assess lens that edits prose in place, by explicit consent.
+  any sentence you would not stand behind" discipline actually happens). You must read and
+  follow `../../askme/askme.md` for each per-passage edit confirmation so every edit is
+  confirmed one decision at a time with clear consequences. Work surface-by-surface or
+  file-by-file. Still record a run record of what was changed; in interactive mode you MAY
+  apply accepted edits directly (with the user confirming each), which is the one assess
+  lens that edits prose in place, by explicit consent.
 
 ## IPD emphasis
 

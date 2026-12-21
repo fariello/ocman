@@ -1,6 +1,6 @@
 ---
 name: setup-repo
-description: Use when the user asks to setup-repo (Guided, idempotent, drift-aware repo setup AND conformance check: detect state, classify each area (conformant/partial/missing/outdated), then ask-before-each-change to install tools and add secret-scanning, the plan/IPD lifecycle (dirs + documented contract), .gitignore/CI/pre-commit/hygiene files. Safe to re-run after updates; stages changes). Do not use for unrelated requests or when no setup-repo action was requested.
+description: Use when the user invokes /aw-setup-repo or asks to setup-repo (Guided, idempotent, drift-aware repo setup AND conformance check: detect state, classify each area (conformant/partial/missing/outdated), then ask-before-each-change to install tools and add secret-scanning, the plan/IPD lifecycle (dirs + documented contract), .gitignore/CI/pre-commit/hygiene files. Safe to re-run after updates; stages changes). Do not use for unrelated requests or when no setup-repo action was requested.
 semantic-digest: fac485e34c21786995c88292034e1b922d815bbde538d0628bd4859715288275
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: list-workflows
-description: Use when the user asks to list-workflows (Toolkit discovery: list what this toolkit can do (core workflows, the `/assess` concerns, any personas) and the installed framework version, read from the manifest. Optional filter argument (`/list-workflows security`, `/list-workflows assess`). Read-only). Do not use for unrelated requests or when no list-workflows action was requested.
+description: Use when the user invokes /aw-list-workflows or asks to list-workflows (Toolkit discovery: list what this toolkit can do (core workflows, the `/aw-assess` concerns, any personas) and the installed framework version, read from the manifest. Optional filter argument (`/aw-list-workflows security`, `/aw-list-workflows assess`). Read-only). Do not use for unrelated requests or when no list-workflows action was requested.
 semantic-digest: e010046f5dc77a75b0e57a79ed0c1593b942656387f6a4e2ddf165fa0c5e9bba
 ---
 

@@ -2,7 +2,7 @@
 
 Answer, in-agent, "what can this toolkit do, and which version is installed here?"
 without the user reading `index.md` by hand. This is the companion to the parameterized
-`/assess <concern>` command: it is how you discover the available concern values.
+`/aw-assess <concern>` command: it is how you discover the available concern values.
 
 This workflow only READS and REPORTS. It never changes files, never writes an IPD, and
 never runs another workflow. It is safe to run any time.
@@ -35,13 +35,13 @@ This keeps the listing from drifting as the toolkit grows.
 
 ## How to classify the manifest rows
 
-1. **The `assess` row** is the parameterized assessment command (`/assess <concern>`).
+1. **The `assess` row** is the parameterized assessment command (`/aw-assess <concern>`).
 2. **The `assess-<concern>` rows are the concern CATALOG, not separate commands.** They
-   define the valid `<concern>` values for `/assess`. List them as concerns under the
+   define the valid `<concern>` values for `/aw-assess`. List them as concerns under the
    `assess` command, grouped by area (correctness, security/privacy, compliance, UX/docs,
    product/design, delivery/quality) if you can infer the area from the description;
    otherwise list them alphabetically. Never present them as their own slash commands.
-3. **`advise-<persona>` rows are the persona CATALOG for `/advise <persona>`**, not
+3. **`advise-<persona>` rows are the persona CATALOG for `/aw-advise <persona>`**, not
    separate commands. They define the valid `<persona>` values. List them as personas
    under the `advise` command, each with its one-line charter. Never present them as their
    own slash commands.
@@ -58,18 +58,18 @@ Then, unless a filter narrowed it:
 
 1. **Core workflows** - a table of the standalone commands with their one-line
    description and whether they change code.
-2. **Assessments** - `/assess <concern>`; then the concern catalog grouped by area, each
-   with its one-line focus. Note that a bare `/assess` lists concerns and asks.
-3. **Advise personas** - `/advise <persona>`; then the persona catalog (the
-   `advise-<persona>` rows), each with its one-line charter. Note that a bare `/advise`
+2. **Assessments** - `/aw-assess <concern>`; then the concern catalog grouped by area, each
+   with its one-line focus. Note that a bare `/aw-assess` lists concerns and asks.
+3. **Advise personas** - `/aw-advise <persona>`; then the persona catalog (the
+   `advise-<persona>` rows), each with its one-line charter. Note that a bare `/aw-advise`
    lists personas and asks. If no `advise-*` rows exist, omit this group.
 
 For each command, show how to run it PER TOOL, concisely:
 
-- **OpenCode / Claude Code:** the native `/<command>` (with `<concern>`/args where
-  relevant), e.g. `/assess security`, `/release-review`.
+- **OpenCode / Claude Code:** the native `/aw-<command>` (with `<concern>`/args where
+  relevant), e.g. `/aw-assess security`, `/aw-release-review`.
 - **Any other agent (Codex, Cursor, Antigravity, Copilot, ...):** the universal fallback
-  - "Read and execute `<body path>`" using the row's body path (for `/assess`, name the
+  - "Read and execute `<body path>`" using the row's body path (for `/aw-assess`, name the
   concern so the harness resolves the lens).
 
 Keep it scannable: grouped, with run instructions, not a raw dump of the table.

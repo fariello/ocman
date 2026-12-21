@@ -1,6 +1,6 @@
 ---
 name: release-review
-description: Use when the user asks to release-review (Full pre-release repository review and hardening: deep audit through eight personas, the Fix Bar, fix/validate/report, push and release decisions). Do not use for unrelated requests or when no release-review action was requested.
+description: Use when the user invokes /aw-release-review or asks to release-review (Full pre-release repository review and hardening: deep audit through eight personas, the Fix Bar, fix/validate/report, push and release decisions). Do not use for unrelated requests or when no release-review action was requested.
 semantic-digest: d0ca355c2dd254933a694380f7f205c3d9d0d54eb589d856dc0cbf992c9f48c8
 ---
 

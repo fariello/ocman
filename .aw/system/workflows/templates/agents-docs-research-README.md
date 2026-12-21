@@ -15,7 +15,7 @@ YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<model>].<kind>.md
   its own creation timestamp in its metadata log (`.aw/records/meta/<id6>.jsonl`, inspected with
   `aw show <id6>`).
 - `<set-id>`: a short kebab cohort key that clusters a set in a name-sorted tree. A singleton is a
-  set of one. ITS LENGTH IS BOUNDED (catalog invariant I-17, spec `2lcqno` N8): 14 characters or
+  set of one. ITS LENGTH IS BOUNDED (catalog invariant I-17, spec `53kus-woy60` N8): 14 characters or
   fewer is strongly preferred, over 14 is a WARNING, and over 24 is REFUSED, so `aw research new`
   and `aw group research` reject an over-length `--set` and `aw check` reports
   `check.setid-length-warn` / `check.setid-length-error`. Grandfathering is PER ARTIFACT against the

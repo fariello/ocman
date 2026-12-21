@@ -16,7 +16,7 @@ All `aw`-owned metadata and event history live in `.aw/records/meta/<id6>.jsonl`
 `aw show <id6>` and `aw show <id6> --history`; never hand-edited). To keep the prompt upload-ready
 with zero visible non-prompt lines, the `.prompt.md` file carries NO `---` YAML front matter and NO
 `## Workflow history` section; instead it carries its `id` and `status` mirror plus pointer notice
-in a SINGLE leading HTML comment on line 1 (spec `4sd62s` 4.1, OQ-25):
+in a SINGLE leading HTML comment on line 1 (spec `45xew-rij49` 4.1, OQ-25):
 
 ```text
 <!-- aw-managed-prompt: id: <id6> | status: <status> . Pipeline metadata only; not part of the prompt. Metadata: .aw/records/meta/<id6>.jsonl -->
@@ -24,7 +24,7 @@ in a SINGLE leading HTML comment on line 1 (spec `4sd62s` 4.1, OQ-25):
 
 Recognized prompt kinds (recorded as `prompt_kind` in the prompt's metadata log, set via
 `aw prompts new --kind ...`): `run-once` and `research` prompts QUEUED to be executed (the original
-staging use), and `session-handoff` resume prompts produced by `/handoff` (a prompt for the NEXT
+staging use), and `session-handoff` resume prompts produced by `/aw-handoff` (a prompt for the NEXT
 session rather than a task to run now). Handoff drafts are written to the gitignored `untracked/`
 lane (below) and promoted only after review.
 
@@ -69,7 +69,7 @@ preserves the record and the reason.
 ## The `untracked/` quarantine lane (gitignored) - DECISIONS D94
 
 `.aw/records/prompts/untracked/` is a GITIGNORED quarantine lane for raw, sensitive, or
-work-in-progress prompts that must NOT be accidentally committed - most importantly `/handoff`
+work-in-progress prompts that must NOT be accidentally committed - most importantly `/aw-handoff`
 session-handoff drafts, which capture raw session context. It mirrors the inter-agent comms
 `untracked/` lane (D81): the directory you write to IS the privilege level.
 

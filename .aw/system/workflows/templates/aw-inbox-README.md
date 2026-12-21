@@ -1,15 +1,17 @@
 # The inbox: raw drops awaiting adoption
 
-This directory is a drop zone for RAW, not-yet-conforming material, typically an external LLM's
-research output that a human landed here for later adoption into a typed records tree under
-`.aw/records/`. Files here are usually misnamed, carry no front matter, and conform to no artifact
-contract. That is expected. It is not a defect to report.
+This directory is a drop zone for raw, not-yet-conforming material, typically external Large Language
+Model (LLM) research output or staged prompts that a human landed here for later adoption into a
+typed records tree under `.aw/records/`. Files here are usually misnamed, carry no front matter, and
+conform to no artifact contract. That is expected. It is not a defect to report.
 
 Adopt one with the tooled verb, never by hand:
 
 ```sh
 aw adopt .aw/inbox/<file>.md            # preview the proposed metadata; writes nothing
 aw adopt .aw/inbox/<file>.md --apply    # adopt it
+aw adopt .aw/records/research/<file>.md --retype --type prompts --apply
+                                        # recover a mis-filed record into prompts
 ```
 
 ## The four rules
@@ -31,25 +33,45 @@ aw adopt .aw/inbox/<file>.md --apply    # adopt it
 
 ## What `aw adopt` does for you
 
-It mints a repository-unique id6, derives the conforming filename from the existing naming grammar,
-writes the destination type's metadata log and front-matter mirror, preserves the dropped body VERBATIM (an external
-document keeps its own punctuation and formatting), records that the document came from here and
-when, refreshes the local metadata cache, and removes this copy only after all of that has succeeded. If any
-step fails, the file stays here and no partial artifact is left in the records tree.
+`aw adopt` supports the `research` and `prompts` destination trees. Other typed trees (such as
+`plans`, `specs`, and `backlog`) use different front-matter dialects and vocabularies and remain
+refused until dedicated planners exist, so `aw adopt --type` refuses an unsupported type rather than
+writing a half-correct artifact.
 
-Before writing anything it runs the leak sanitizer over the drop and refuses on a fail-severity
-finding, because adoption is the moment unvetted external text crosses into permanent tracked
-history and therefore the last cheap place to stop. A documented `--allow-leaks` override proceeds
-and records the rule names in the adopted artifact; it never records the matched text, which would
-copy the leak into a tracked file.
+When `--type` is omitted, `aw adopt` suggests the destination type from filename and body signals
+(such as `.prompt.md`, prompt or handoff filenames, research hints, recognized model facets, or
+AI-directed prompt structure). When the signals are absent or conflicting, the preview explicitly
+flags the drop as ambiguous and lists the alternatives (`prompts` and `research`) so you can confirm
+with `--type`.
 
-It also warns when a drop looks like it is ALREADY adopted. The inbox is a queue nobody drains, so a
-file sitting here is not necessarily outstanding work, and re-adopting mints a second id6 for content
-that already has one, which the collision checks cannot detect.
+For each adoption, `aw adopt` mints a repository-unique id6, derives the conforming filename from
+the target tree's naming grammar, writes the metadata log and in-file mirror, preserves the dropped
+body VERBATIM (an external document keeps its own punctuation and formatting), refreshes the local
+metadata cache, and removes the inbox copy only after all earlier steps succeed. If any step fails,
+the inbox file stays in place and no partial artifact is left in the records tree.
 
-Day-one support is the research tree. Other typed trees use different front-matter dialects and
-vocabularies, and there is no shared planner for them yet, so `aw adopt --type` refuses an
-unsupported type rather than writing a half-correct artifact.
+- Under `.aw/records/research/`, adoption provenance and any `--allow-leaks` override note are
+  written as a provenance blockquote below the front matter.
+- Under `.aw/records/prompts/`, prompt purity is preserved: line 1 is a single
+  `<!-- aw-managed-prompt: ... -->` comment followed directly by the verbatim prompt body with zero
+  blockquote inserted, and adoption provenance plus any `--allow-leaks` rule names are recorded in
+  `.aw/records/meta/<id6>.jsonl`.
+
+Before writing anything, `aw adopt` runs the leak sanitizer over the drop and refuses on a
+fail-severity finding, because adoption is the moment unvetted external text crosses into permanent
+tracked history and therefore the last cheap place to stop. A documented `--allow-leaks` override
+proceeds and records the rule names (never the matched text, which would copy the leak into a
+tracked file) in the research provenance block or the prompt metadata log.
+
+`aw adopt` also warns when a drop looks like it is ALREADY adopted. The inbox is a queue nobody
+drains, so a file sitting here is not necessarily outstanding work, and re-adopting mints a second
+id6 for content that already has one, which the collision checks cannot detect.
+
+If an artifact is adopted into the wrong tree, recover it with
+`aw adopt <records-path> --retype --type <dest>` (preview by default, `--apply` to execute).
+`--retype` checks that no other tracked record cites the old id6, strips only the old managed header
+to recover the verbatim body, mints a fresh id6 in the target tree, records retype provenance, and
+removes the old file and old metadata log last without hand-unwinding.
 
 ## Why this directory is gitignored
 

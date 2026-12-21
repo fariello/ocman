@@ -1,6 +1,6 @@
 ---
 name: assess
-description: Use when the user asks to assess (Assess ONE concern deeply and propose an IPD. `/assess <concern> [scope]` (e.g. `/assess security`, `/assess prose src/`); bare `/assess` lists concerns and asks. The `assess-<concern>` rows below are the concern catalog (they define the lenses), not separate commands). Do not use for unrelated requests or when no assess action was requested.
+description: Use when the user invokes /aw-assess or asks to assess (Assess ONE concern deeply and propose an IPD. `/aw-assess <concern> [scope]` (e.g. `/aw-assess security`, `/aw-assess prose src/`); bare `/aw-assess` lists concerns and asks. The `assess-<concern>` rows below are the concern catalog (they define the lenses), not separate commands). Do not use for unrelated requests or when no assess action was requested.
 semantic-digest: bfbcf12f52db247bbcd39395108f402f92189dd243bf3d97414559694d124819
 ---
 

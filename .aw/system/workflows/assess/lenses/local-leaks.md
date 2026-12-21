@@ -101,10 +101,11 @@ records faithfully is the correct behavior, not a scope violation.
 - **Emails and usernames** (the interactive part - this IS judgment, and it stays): from the
   parsed records, enumerate every distinct email and username surfaced (emails are also flagged
   by `assess-secrets` as PII - do not contradict it; here the angle is author identity).
-  Present the enumerated set to the human and **ask which are intended-public and which are
-  leaks** (per GUIDING_PRINCIPLES P12, put that question and its context in the interactive
-  prompt itself). Record the approved ones (see below) so the automated gate stops re-flagging
-  them. The engine classifies fail-vs-warn deterministically; the human decides public-vs-leak.
+  You must read and follow `../../askme/askme.md` to present the enumerated set to the human
+  and **ask which are intended-public and which are leaks** (one decision at a time, with
+  self-contained context and consequences). Record the approved ones (see below) so the
+  automated gate stops re-flagging them. The engine classifies fail-vs-warn deterministically;
+  the human decides public-vs-leak.
 
 ## Triage (human judgment on the parsed records)
 
@@ -116,11 +117,12 @@ Drive triage from the findings:
    with the repo and keeps CI deterministic. `aw sanitize --configure` authors this file (and
    the personal hints + the IP/hostname toggles) interactively with a diff and confirmation,
    rather than hand-editing the TOML.
-2. **`warn` records (advisory auto-derived candidates):** confirm interactively. If a derived
-   token is a real leak, add it to the fail set (a repo `fail_patterns` entry, or the
-   operator's never-committed `~/.config/agent-workflows/local-leaks-hints.json` if it is
-   machine-wide). If it is a false positive (a common word that happens to match a username),
-   leave it as warn-only.
+2. **`warn` records (advisory auto-derived candidates):** you must read and follow
+   `../../askme/askme.md` to confirm these candidates interactively (one decision at a time,
+   with clear options and consequences). If a derived token is a real leak, add it to the fail
+   set (a repo `fail_patterns` entry, or the operator's never-committed
+   `~/.config/agent-workflows/local-leaks-hints.json` if it is machine-wide). If it is a false
+   positive (a common word that happens to match a username), leave it as warn-only.
 3. **`fail` records that are real leaks:** classify and route to remediation.
 
 ## Remediation to propose

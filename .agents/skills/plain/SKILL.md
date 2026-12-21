@@ -1,6 +1,6 @@
 ---
 name: plain
-description: Use when the user asks to plain (Rewrite your previous message for a capable engineer who has not seen this work: explain each term, tell a failure as the steps that happened, mark an unverified cause as unverified, keep every fact, and send only the rewrite. Use when the user says the message was unclear or asks for the plain version). Do not use for unrelated requests or when no plain action was requested.
+description: Use when the user invokes /aw-plain or asks to plain (Rewrite your previous message for a capable engineer who has not seen this work: explain each term, tell a failure as the steps that happened, mark an unverified cause as unverified, keep every fact, and send only the rewrite. Use when the user says the message was unclear or asks for the plain version). Do not use for unrelated requests or when no plain action was requested.
 semantic-digest: dae7e3c8dd288d10ffab8908bbff7d91bea0c26912bb5a441adb87ba94c1a4ca
 ---
 

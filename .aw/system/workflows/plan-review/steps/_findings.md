@@ -83,7 +83,7 @@ depends on the replaced wording has been swept and reconciled. This sweep
 is not limited to `V-*` items: check every item, field, and prose block
 (`E-*`, `V-*`, findings, proposed changes, gates, scope paths) against the plan
 as it now reads, not merely your own diff. Grep for distinctive tokens of the
-superseded wording (e.g. `PHASE_COMMITTED_INCOMPLETE` in `u23gbn`, where round 3
+superseded wording (e.g. `PHASE_COMMITTED_INCOMPLETE` in `64yor-yes38`, where round 3
 corrected E-06 and V-06 but left V-02 demanding an impossible state). If a stale
 sibling belongs to an already executed plan and cannot be edited in place,
 record the contradiction in the current review record and in a follow-up corrective IPD
@@ -94,7 +94,10 @@ which delegates to `aw ipd finalize`) where readers will find it.
 
 If the approach is fundamentally unsound and cannot be repaired with bounded
 edits, mark `REPLAN`, explain why, and describe the minimum shape of a sound
-replacement. Do not invent decisions that require the human.
+replacement. Name one recovery case from `../rejected-plan-recovery.md`:
+redesign, split, blocked, or abandonment (bounded revision is not `REPLAN`).
+List every original obligation the replacement must carry, and do not invent
+decisions that require the human.
 
 Make sure that every edit you made in this step conforms to the proofreading instructions.
 

@@ -1,6 +1,6 @@
 ---
 name: spec-review
-description: Use when the user asks to spec-review (Pre-approval SPEC reviewer: review a specification at `to-review`, record typed findings + a verdict, and advance it to `reviewed` via `aw specs set` (that transition now requires the record as its attestation). The spec-time sibling of plan-review, kept a separate body because plan-review's IPD-lint preflight, required `Readiness` write, and E/V rubric each corrupt a spec; findings/verdict/record machinery stays shared. Asks spec questions (testable requirements, covering acceptance criteria, recorded decisions, dispositioned open questions). Never approves: only a human may). Do not use for unrelated requests or when no spec-review action was requested.
+description: Use when the user invokes /aw-spec-review or asks to spec-review (Pre-approval SPEC reviewer: review a specification at `to-review`, record typed findings + a verdict, and advance it to `reviewed` via `aw specs set` (that transition now requires the record as its attestation). The spec-time sibling of plan-review, kept a separate body because plan-review's IPD-lint preflight, required `Readiness` write, and E/V rubric each corrupt a spec; findings/verdict/record machinery stays shared. Asks spec questions (testable requirements, covering acceptance criteria, recorded decisions, dispositioned open questions). Never approves: only a human may). Do not use for unrelated requests or when no spec-review action was requested.
 semantic-digest: 24025d8c44af44252788eff58e6aa5287921bc9ba580be3b200088c813a25b0f
 ---
 

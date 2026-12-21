@@ -10,7 +10,7 @@ workflow when the user says so. Safe to run any time.
 ## Do not duplicate the catalog or the README
 
 This is a guide, not a second source of truth. For the full list of capabilities and the
-installed version, point the user at `/list-workflows` (which reads the manifest). Do not
+installed version, point the user at `/aw-list-workflows` (which reads the manifest). Do not
 re-enumerate every workflow here or restate the README; route to the right one and hand
 off. Keep the tour short and adaptive.
 
@@ -46,8 +46,9 @@ In a few sentences, not a lecture:
 ## Step 3: Ask the goal and route
 
 Ask what they are trying to do, and route (offer to run the chosen workflow, with consent).
-When you pose a choice interactively, put its full question set (context, question, options)
-inside the prompt itself so it is decidable from the prompt alone (GUIDING_PRINCIPLES P12):
+You must read and follow `../askme/askme.md` whenever you ask the user to choose a goal,
+clarify intent, or confirm running another workflow (one decision at a time, with
+self-contained context and option consequences):
 
 - "Set this repo up / make it conformant" -> `setup-repo`
 - "Understand what this toolkit can do" -> `list-workflows`
@@ -59,7 +60,7 @@ inside the prompt itself so it is decidable from the prompt alone (GUIDING_PRINC
 - "Measure or understand performance (with environment context)" -> `benchmark`
 - "Turn a fuzzy idea into a spec" -> `spec`; then `advise spec-editor` to harden it
 - "Get expert questions on my design/plan" -> `advise <persona>`
-- "Put the open decisions in front of me so I can answer them" -> `askme`
+- "Put the open decisions in front of me so I can answer them" -> `askme` (also the mandatory shared procedure whenever an agent asks a human a substantive question or requests a decision)
 - "Plan a risky migration" -> `migrate`
 - "Write release notes / bump the version" -> `release-notes`
 - "Do a post-mortem" -> `incident`
@@ -71,22 +72,22 @@ recommend the best first step and explain why.
 
 ## Step 4: Show how to run it in THIS tool
 
-- **OpenCode / Claude Code:** native slash command, e.g. `/setup-repo`, `/assess security`,
-  `/advise skeptic`. Arguments are supported.
+- **OpenCode / Claude Code:** native slash command, e.g. `/aw-setup-repo`, `/aw-assess security`,
+  `/aw-advise skeptic`. Arguments are supported.
 - **Codex, Cursor, Antigravity, VS Code Copilot, any other agent:** no repo-file
   slash-command mechanism - use the universal fallback: "Read and execute
-  `.aw/system/workflows/<body path>`" (the body path is in `index.md` / `/list-workflows`).
+  `.aw/system/workflows/<body path>`" (the body path is in `index.md` / `/aw-list-workflows`).
 
 Confirm which tool the user is in and give the exact invocation for the workflow you
 routed to.
 
 ## Step 5: Point to depth
 
-For more: `/list-workflows` (the live catalog + version), the `README.md` (on-ramp), and
+For more: `/aw-list-workflows` (the live catalog + version), the `README.md` (on-ramp), and
 `DECISIONS.md` (why the toolkit is the way it is).
 
 ## Guardrails
 
 - Read-only and explanatory; run another workflow only with explicit consent.
-- Orient and route; do not duplicate `/list-workflows` or the README.
+- Orient and route; do not duplicate `/aw-list-workflows` or the README.
 - Adapt to the detected context and the stated goal - do not just recite a fixed script.

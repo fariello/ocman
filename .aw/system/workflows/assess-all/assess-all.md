@@ -10,24 +10,27 @@ the broad **fix-in-place** review. Cross-reference them; do not duplicate.
 The concerns are the `assess/lenses/*.md` files, cataloged by the `assess-<concern>`
 manifest rows in `index.md`. This workflow ORCHESTRATES them; it does NOT define concerns.
 Never invent a concern here that is not a lens. Groups are derived from the same catalog
-that `/list-workflows` uses.
+that `/aw-list-workflows` uses.
 
 ## Confirm scope and cost first (do not silently run everything)
 
-Running all concerns is expensive (many deep passes). Before running anything:
+Running all concerns is expensive (many deep passes). You must read and follow
+`../askme/askme.md` whenever you ask the user to choose or confirm the resolved concern
+scope and cost (one decision at a time, with self-contained options and consequences).
+Before running anything:
 
 1. Read the concern catalog from the manifest and present the concerns grouped by area
    (correctness, security/privacy, compliance, UX/docs, product/design [e.g., data-modeling], delivery/quality).
 2. State plainly that a full run is many passes and will take a while.
-3. Offer the choice and default to a sensible set (the core-quality group unless the user
-   indicates otherwise):
+3. Offer the choice via `../askme/askme.md` and default to a sensible set (the core-quality
+   group unless the user indicates otherwise):
    - `all` - every concern (explicit, expensive).
    - a **group** (e.g. `security`, `docs`, `delivery`) - the concerns in that area.
    - a **subset** - a named list of concerns.
    - the recommended default if the user just wants "the important ones".
 4. `$ARGUMENTS`, if present, pre-selects the scope (`assess-all security`, `assess-all all`,
-   `assess-all testing,security,prose`). Even then, confirm the resolved set and cost
-   before running.
+   `assess-all testing,security,prose`). Even then, confirm the resolved set and cost via
+   `../askme/askme.md` before running.
 
 ## Protocol
 
@@ -49,7 +52,7 @@ Running all concerns is expensive (many deep passes). Before running anything:
    `.aw/records/plans/pending/`): create it with `aw ipd scaffold` as a single prioritized,
    cross-concern plan, with findings grouped by priority and each tagged with its originating
    concern(s). Transition it to `to-review` with `aw ipd set to-review <id6> --message
-   "/assess-all (<agent/model>): rolled up <concerns>; proposed N changes"`, which updates
+   "/aw-assess-all (<agent/model>): rolled up <concerns>; proposed N changes"`, which updates
    the plan's metadata log and `status` mirror (never hand-edit front matter or add a
    `## Workflow history` section; a single consolidated IPD carries one status transition and
    one log entry, not per-concern sub-entries).
@@ -62,7 +65,7 @@ Running all concerns is expensive (many deep passes). Before running anything:
 7. **Closing report.** End by presenting the shared closing report
    (`../assess/templates/closing-report.md`): the artifacts CREATED (the one consolidated IPD
    path + the rollup run-record path), or - if every concern was adequate and no consolidated
-   IPD was warranted - that NONE was created and why, plus the next steps (`/plan-review` the
+   IPD was warranted - that NONE was created and why, plus the next steps (`/aw-plan-review` the
    IPD, then approve).
 
 ## Honesty and guardrails

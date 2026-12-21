@@ -17,9 +17,11 @@ publishing.
 
 ## Protocol
 
-1. **Determine the range.** Ask (or infer from `$ARGUMENTS`) the range since the last
-   release: the previous tag/version to HEAD. If there is no prior tag, use the full
-   history or a user-specified start.
+1. **Determine the range.** Infer the range since the last release (the previous
+   tag/version to HEAD) from `$ARGUMENTS`, or read and follow `../askme/askme.md` to ask
+   the user for the range (one decision at a time, with self-contained context and
+   consequences). If there is no prior tag, use the full history or a user-specified
+   start.
 2. **Gather the changes.** Read the commit history and, if present, merged PRs, the
    existing CHANGELOG, and DECISIONS. Group changes into: Added, Changed, Fixed,
    Deprecated, Removed, Security (Keep a Changelog style), plus Breaking changes called out
@@ -31,18 +33,19 @@ publishing.
    a tag-driven repo the "bump" is choosing the next tag. If the release is not yet intended
    for a registry/production (a candidate, not the final), recommend a `vX.Y.Z-rc.N`
    pre-release: it sorts before the final `vX.Y.Z` and pip does not install it without
-   `--pre`. A bare `vX.Y.Z` means "intended for the registry". Confirm with the user before
-   applying.
+   `--pre`. A bare `vX.Y.Z` means "intended for the registry". You must read and follow
+   `../askme/askme.md` to confirm the version bump (`vX.Y.Z` vs `vX.Y.Z-rc.N`) with the
+   user before applying.
 4. **Draft the notes** in two registers:
    - **CHANGELOG entry:** concise, categorized, for developers.
    - **Release notes:** a short human narrative for users - highlights, breaking changes
      and migration pointers, notable fixes. Follow the project's prose conventions and the
      assess-prose style guide (`assess/references/prose-style.md`): quiet, clear, no
      hype, no em dashes.
-5. **Apply, with confirmation:** update the CHANGELOG (and version files - `package.json`,
-   `pyproject.toml`, `VERSION`, etc. - per the repo's convention) only after the user
-   confirms the bump and the content. Stage the changes; do not commit unless asked, and
-   never tag/push/publish.
+5. **Apply, with confirmation:** read and follow `../askme/askme.md` to confirm updating
+   the CHANGELOG and version files (`package.json`, `pyproject.toml`, `VERSION`, etc., per
+   the repo's convention), and write them only after the user confirms the bump and the
+   content. Stage the changes; do not commit unless asked, and never tag/push/publish.
 6. **Report** the chosen version, the files updated, and the drafted notes. Point at the
    actual release/publish step as a separate, user-driven action.
 

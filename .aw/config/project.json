@@ -38,7 +38,8 @@
     "spec_requirement_ids": "2026-12-06",
     "ipd_begin_receipt": "2026-12-06",
     "ipd_plan_format": "2026-12-06",
-    "mnemonic_setid": "2026-12-06"
+    "mnemonic_setid": "2026-12-06",
+    "retired_plan_gate": "2026-12-21"
   },
   "metadata_schema": 2,
   "artifact_ids": {

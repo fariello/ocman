@@ -5,14 +5,14 @@ Treat this file as a THIN entry point. The authoritative behavior lives in the d
 human how to invoke that runtime, inspect it, answer a deferred question, and resume - without reading
 the implementation.
 
-`/exec-set` runs every approved, runnable child of an IPD Set with maximal SAFE parallelism, routes
+`/aw-exec-set` runs every approved, runnable child of an IPD Set with maximal SAFE parallelism, routes
 each lane to the right model role, integrates results deterministically, and asks a human only under
 the exact two-part stop rule. Planning is mandatory inside execution; `--plan-only` inspects the
 compiled plan without launching a worker.
 
 ## Invocation
 
-    /exec-set <set-id> [--plan-only]
+    /aw-exec-set <set-id> [--plan-only]
 
 or, explicitly (always available, in any agent):
 

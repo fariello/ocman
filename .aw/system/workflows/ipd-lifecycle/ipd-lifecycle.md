@@ -4,7 +4,7 @@ Treat this file as the controlling instruction for BEGINNING execution of an app
 performing its TERMINAL lifecycle transition. It is the single authoritative gate for both moments.
 It exists because the repository has no other general execution/transition workflow: `verify-execution`
 is POST-execution only (it cross-checks an already-executed plan and never gates pre-execution or
-pre-transition). This workflow closes that gap (spec `.aw/records/specs/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`, Sections 11 and 12.1).
+pre-transition). This workflow closes that gap (spec `.aw/records/specs/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md`, Sections 11 and 12.1).
 
 The deterministic structural linter `aw ipd lint` is the gate at every checkpoint. It proves
 STRUCTURE and STATE only; it never establishes semantic correctness, coverage, evidence
@@ -99,7 +99,7 @@ fail-closed rules (exit 1 = repair, exit 2 = hard stop).
 terminal transaction below as ONE scope-checked, evidenced command. It validates the matching
 `aw ipd begin` receipt (refusing if absent or stale), runs `pre-transition` lint, then compares the
 paths this execution changed SINCE the receipt's frozen base HEAD against the reviewed `Scope-Paths`:
-it REFUSES (plan left unmoved) on any unexplained path outside `Scope-Paths` (the exact p7dqwz
+it REFUSES (plan left unmoved) on any unexplained path outside `Scope-Paths` (the exact 65seb-xud22
 signature: an extra `tests/test_empty_state_ux.py`), and computes+surfaces the in-scope
 intervening-commit set as evidence (authorship-aware collision enforcement is the rollback order's
 adversarial surface). On a clean in-scope precheck it appends the attributed `<agent/model>` transition
@@ -112,7 +112,7 @@ Preview by default; `--apply` performs the transition. Exit 0 = finalized, 1 = r
 2 = cannot run. This is the ONLY supported terminal path; the manual ordered steps below are the
 contract it implements.
 
-No ungated bypass (Order wezhxg): the raw `aw set executed <plan>` / `aw ipd set executed <plan>` (and
+No ungated bypass (Order 63mic-roq75): the raw `aw set executed <plan>` / `aw ipd set executed <plan>` (and
 the `done` alias) no longer perform an ungated move - they TRANSPARENTLY DELEGATE into this gated
 `aw ipd finalize` transaction (keyed on the artifact being a plan and the target being `executed`), so
 `executed` is unreachable without the receipt, scope reconciliation, three gates, attributed history,
@@ -123,9 +123,9 @@ naming the exact command (never a fabricated generic actor, never a bare dead-en
 non-plan artifact terminal transition (prompt/spec/backlog/release) plus every nonterminal plan
 transition is unchanged. The post-transition attribution lint additionally rejects a generic
 (`aw set`)/empty actor or empty summary on the newest terminal transition event, forward-only (the
-existing executed tree is grandfathered via Order oorry1's `Scope-Paths` cutoff).
+existing executed tree is grandfathered via Order 74set-jog30's `Scope-Paths` cutoff).
 
-Local commit gate (Order dulzpy, defense-in-depth for the raw-commit path): Order wezhxg's delegation
+Local commit gate (Order 58nug-wut16, defense-in-depth for the raw-commit path): Order 63mic-roq75's delegation
 covers the CLI, but an agent that never touches the CLI can still hand-edit a plan's `status` mirror or
 metadata log to `executed` (or `git mv` it into `executed/`) and `git commit` it raw, running no
 finalize. A LOCAL `repo: local` pre-commit hook (`python3 -m agent_workflows ipd-executed-gate`,
@@ -139,7 +139,7 @@ backstop is `aw check meta` and the `proclint` detector via `aw check`/`aw docto
 deliberately NO remote/CI enforcement. It does NOT fire on prompts (which share the `executed` token),
 non-plan artifacts, nonterminal plan changes, or ordinary commits.
 
-Untooled INTERMEDIATE status detector (proclint Order 79li67, the sibling of Order dulzpy): the dulzpy
+Untooled INTERMEDIATE status detector (proclint Order 14mem-zos95, the sibling of Order 58nug-wut16): the 58nug-wut16
 gate covers the TERMINAL `->executed` commit, while intermediate transitions
 (`draft`->`to-review`->`reviewed`->`approved`, where `approved` is a trust boundary) are guarded by the
 commit-scoped detector (`check.status-untooled`) and `aw check meta`. Lifecycle status changes ONLY via
@@ -180,7 +180,7 @@ delta and MISSING answers FAILS CLOSED (exit 1) naming each unanswered path and 
 never silently skips. A clean delta (nothing out-of-scope, nothing declared-but-unmodified) is a
 frictionless no-op.
 
-Crash-safe two-phase failure semantics (Order 3xh53a): the whole finalize transaction is wrapped in a
+Crash-safe two-phase failure semantics (Order 72vir-voh28): the whole finalize transaction is wrapped in a
 durable journal + exclusive writer lock under the gitignored `.aw/state/runtime/` tree (reusing the
 `layout_migration.MigrationManager` pattern), with a two-phase boundary at the lifecycle commit. The
 journal moves through phases `prepared` -> `mutating` -> `ready-to-commit` -> (`committed-incomplete` |

@@ -1,9 +1,9 @@
 # assess
 
 Assess ONE concern deeply and propose an Implementation Plan Document (IPD). Run
-`/assess <concern> [scope]` (e.g. `/assess security`, `/assess performance src/`), or from
+`/aw-assess <concern> [scope]` (e.g. `/aw-assess security`, `/aw-assess performance src/`), or from
 any agent: "read and execute `.aw/system/workflows/assess/assess.md`" with the concern. Bare
-`/assess` lists the available concerns. See `.aw/system/workflows/index.md` for the full
+`/aw-assess` lists the available concerns. See `.aw/system/workflows/index.md` for the full
 catalog.
 
 ## Subdirectories

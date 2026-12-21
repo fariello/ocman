@@ -9,13 +9,13 @@ The framework is installed under `.aw/system/workflows/release-review/` (alongsi
 With OpenCode or Claude Code after installing, run:
 
 ```text
-/release-review
+/aw-release-review
 ```
 
 For audit and implementation planning only, run:
 
 ```text
-/release-review-plan
+/aw-release-review-plan
 ```
 
 These commands are convenience shims. The controlling file remains this directory's `README.md`.
@@ -38,9 +38,9 @@ just says "read and execute" the workflow body and accepts optional `$ARGUMENTS`
 
 | Command | Invokes | Purpose |
 |---|---|---|
-| `/release-review` | `release-review/README.md` | Full audit, implementation, validation, final report, and push/release decision. |
-| `/release-review-plan` | `release-review/README.md` (planning-only) | Audit and consolidated implementation plan, stopping before implementation. |
-| `/plan-review` | `plan-review/plan-review.md` | Pre-execution plan reviewer (reviews and revises a proposed plan before any code is written). |
+| `/aw-release-review` | `release-review/README.md` | Full audit, implementation, validation, final report, and push/release decision. |
+| `/aw-release-review-plan` | `release-review/README.md` (planning-only) | Audit and consolidated implementation plan, stopping before implementation. |
+| `/aw-plan-review` | `plan-review/plan-review.md` | Pre-execution plan reviewer (reviews and revises a proposed plan before any code is written). |
 
 The sibling `assess/` workflow adds a family of single-concern commands (e.g.
 `/assess-security`, `/assess-performance`) that each assess one concern deeply and write

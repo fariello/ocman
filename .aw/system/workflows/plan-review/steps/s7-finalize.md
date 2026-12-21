@@ -1,8 +1,8 @@
 # Check S7: Finalize State and Commit
 
-The verdict outputs (recording the gate review round with `aw reviews record`, which writes verdict, readiness, and review depth to the plan's metadata log, and transitioning status to `reviewed` with `aw ipd set reviewed`) are written in this step only and exactly once per review (MD-15, Section 7.2).
+The verdict outputs (recording the gate review round with `aw meta log-review`, which writes verdict, readiness, and review depth to the plan's metadata log, and transitioning status to `reviewed` with `aw ipd set reviewed`) are written in this step only and exactly once per review (MD-15, Section 7.2).
 
-Pass `--review-depth <tier>` to `aw reviews record` alongside `--readiness <value>` (spec Section 7.2; stored in `.aw/records/meta/<id6>.jsonl` and inspected with `aw show <id6>`). Never hand-write a metadata bullet or edit `.aw/records/meta/<id6>.jsonl` by hand.
+Pass `--review-depth <tier>` to `aw meta log-review` alongside `--readiness <value>` (spec Section 7.2; stored in `.aw/records/meta/<id6>.jsonl` and inspected with `aw show <id6>`). Never hand-write a metadata bullet or edit `.aw/records/meta/<id6>.jsonl` by hand.
 
 In a runner review, the final report is the typed review record (`.aw/records/reviews/<...>.review.md`), not chat text (spec Section 4.3 row "Required final report").
 
@@ -54,10 +54,10 @@ For each reviewed plan confirm:
 
 ### Record the review round (REQUIRED output of the review)
 
-Record your review verdict, readiness, and review depth as a `gate` review event in the plan's metadata log (`.aw/records/meta/<id6>.jsonl`, per spec `4sd62s` 4.1a) using the review-round recorder command (delivered by Order 13 / `cxxmyv`; available after `aw migrate metadata`; replaces the legacy hand-written `- Readiness:` front-matter bullet and `## Workflow history` review line):
+Record your review verdict, readiness, and review depth as a `gate` review event in the plan's metadata log (`.aw/records/meta/<id6>.jsonl`, per spec `45xew-rij49` 4.1a) using the review-round recorder command (delivered by Order 13 / `45mih-hop53`; available after `aw migrate metadata`; replaces the legacy hand-written `- Readiness:` front-matter bullet and `## Workflow history` review line):
 
 ```sh
-aw reviews record <subject-id6> --round <n> --kind gate --verdict "<verdict>" \
+aw meta log-review <subject-id6> --round <n> --kind gate --verdict "<verdict>" \
     --readiness <go | go-pending-approval | no-go> \
     --review-depth <simple | standard | complex | orchestrator> \
     [--reviewer "<agent/model>"] [--review-ref <ref>] [--findings-summary "<summary>"]
@@ -66,7 +66,7 @@ aw reviews record <subject-id6> --round <n> --kind gate --verdict "<verdict>" \
 - `--round <n>` matches the `## Round <n>` heading in the typed review record.
 - `--kind gate|refinement` selects a gate review (`gate`, which decides readiness and accepts only the four gate verdicts) or a refinement round (`refinement`, which improves the artifact, uses the refinement verdict vocabulary, and refuses `--readiness`).
 - `--readiness` is required for gate reviews of plans and refused for refinement rounds and spec subjects.
-- `--review-ref` identifies the review file when the subject has more than one review file (spec `4sd62s` 4.1a K4).
+- `--review-ref` identifies the review file when the subject has more than one review file (spec `45xew-rij49` 4.1a K4).
 - `--reviewer` uses the real agent/model name, or `unknown`.
 
 Map `--readiness` from the readiness vocabulary you report below:
@@ -77,15 +77,15 @@ Map `--readiness` from the readiness vocabulary you report below:
 | GO - PENDING HUMAN APPROVAL | `go-pending-approval` |
 | NO-GO | `no-go` |
 
-THE `review` EVENT IN THE METADATA LOG IS THE PRIMARY MACHINE SIGNAL. Downstream automation evaluates readiness from the subject's replayed gate `review` events (inspected with `aw show <id6>` and `aw show <id6> --history`), never by scraping prose. `aw ipd set reviewed` and `IPD-M113` refuse a `reviewed` plan that lacks a recorded gate review event; hand-editing a metadata log or attempting a generic `set readiness` is refused. Run `aw reviews record` BEFORE `aw ipd set reviewed` so the gate attestation is present in the log.
+THE `review` EVENT IN THE METADATA LOG IS THE PRIMARY MACHINE SIGNAL. Downstream automation evaluates readiness from the subject's replayed gate `review` events (inspected with `aw show <id6>` and `aw show <id6> --history`), never by scraping prose. `aw ipd set reviewed` and `IPD-M113` refuse a `reviewed` plan that lacks a recorded gate review event; hand-editing a metadata log or attempting a generic `set readiness` is refused. Run `aw meta log-review` BEFORE `aw ipd set reviewed` so the gate attestation is present in the log.
 
 **Exception for exhausted orchestrator repair loop (`IPD-S407` / `IPD-S408` / R6):** If an orchestrator's
 checklist repair loop or coverage repair loop exhausts its budget of 2 attempts unresolved, do NOT run
-`aw reviews record` with a readiness value and do NOT transition the plan to `reviewed`. Leave no gate
+`aw meta log-review` with a readiness value and do NOT transition the plan to `reviewed`. Leave no gate
 review event recorded (neither `no-go` nor a pass); absence leaves the plan at `to-review` and makes
 downstream gates fail closed while honestly reflecting that no review verdict was reached.
 
-**Runner re-review note:** When a runner re-reviews a previously reviewed or approved plan (`aw oc review <id6> --yes` or `aw agy review <id6> --yes`), the plan arrives in the review lane demoted to `to-review` with its prior `readiness` unset in the metadata log. The review turn must record a fresh gate review round via `aw reviews record` to satisfy the post-review gate; an absent gate review event fails the re-review with `fail-gate`.
+**Runner re-review note:** When a runner re-reviews a previously reviewed or approved plan (`aw oc review <id6> --yes` or `aw agy review <id6> --yes`), the plan arrives in the review lane demoted to `to-review` with its prior `readiness` unset in the metadata log. The review turn must record a fresh gate review round via `aw meta log-review` to satisfy the post-review gate; an absent gate review event fails the re-review with `fail-gate`.
 
 Transition the plan's status to `reviewed` through the setter (never hand-edit the `status` front-matter mirror or the metadata log, and never add a legacy `## Workflow history` section):
 
@@ -97,7 +97,7 @@ aw ipd set reviewed <id6> --message "<verdict>; <finding IDs>"
 execute, or executed. Only the human or project approval process may approve
 (with `aw ipd set approved <id6> --by-human`).
 
-Do NOT hand-edit a `## Workflow history` section (records carry no `## Workflow history` heading after the cutover; inspect history with `aw show <id6> --history`). Use `aw reviews record` for review rounds and `aw ipd set` for status transitions; a non-review act recorded while the plan is `reviewed` (descope, OQ answer, re-check) uses a same-status note `aw ipd set reviewed <id6> --message "<label>: ..."` (never `aw reviews record` or a review label).
+Do NOT hand-edit a `## Workflow history` section (records carry no `## Workflow history` heading after the cutover; inspect history with `aw show <id6> --history`). Use `aw meta log-review` for review rounds and `aw ipd set` for status transitions; a non-review act recorded while the plan is `reviewed` (descope, OQ answer, re-check) uses a same-status note `aw ipd set reviewed <id6> --message "<label>: ..."` (never `aw meta log-review` or a review label).
 
 ### Hardened-result commit
 After revisions and interactive decisions:
@@ -119,7 +119,8 @@ Use one verdict:
   valid deferrals only.
 - **`REVIEWED - OPEN QUESTIONS`** - review completed but decisions remain.
 - **`REJECT - NEEDS REPLAN`** - approach is unsound and not repairable with
-  bounded edits.
+  bounded edits. Recovery from this verdict follows `../rejected-plan-recovery.md`,
+  and only a new review clears it.
 
 Readiness (human approval is a SEPARATE step from the review verdict; a reviewed,
 clean plan is `GO - PENDING HUMAN APPROVAL`, never a bare `NO-GO`; reserve `NO-GO`
@@ -139,7 +140,7 @@ A plan may have status `reviewed` and readiness `GO - PENDING HUMAN APPROVAL` (p
 awaiting sign-off); it is only `NO-GO` when a genuine not-ready condition remains.
 
 A NON-BLOCKING open question does NOT make a plan `NO-GO`. Maintainer ruling of
-2026-09-10 (plan `qhy3i3` OQ-01), which changed the first `NO-GO` condition above
+2026-09-10 (plan `39vic-bis53` OQ-01), which changed the first `NO-GO` condition above
 from "any open question" to an unresolved BLOCKING one. The reasoning generalizes:
 the `- Blocking:` flag exists precisely to record which questions must stop work,
 so treating blocking and non-blocking questions alike discards the distinction the
@@ -178,7 +179,7 @@ run at all:
   verdict token, so it is never read as a fresh review and a reader can audit the
   claim without re-running anything.
 - It re-checks; it does NOT re-review. No finding is re-derived and no plan content
-  is re-critiqued, so a plan needing fresh critique still needs `/plan-review`.
+  is re-critiqued, so a plan needing fresh critique still needs `/aw-plan-review`.
 
 ## Required final report
 Do not issue the final report until the question loop is complete, unless the

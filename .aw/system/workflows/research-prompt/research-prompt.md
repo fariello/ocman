@@ -13,7 +13,7 @@ This workflow is a PRODUCER: it drafts a prompt for another AI to execute. It do
 
 ## Division of labor and naming distinction
 
-- **`/aw research` (this producer workflow):** DRAFTS a prompt for another AI to conduct research. Staged under `.aw/records/prompts/pending/`.
+- **`/aw-research` (this producer workflow):** DRAFTS a prompt for another AI to conduct research. Staged under `.aw/records/prompts/pending/`.
 - **`aw research new` / `aw research` (CLI doc verb):** Creates or manages durable research DOCUMENTS filed under `.aw/records/research/` once research results are returned.
 
 ## Memory kernel
@@ -24,7 +24,7 @@ Re-read before drafting and before the exit gate:
    - **Only the prompt:** The emitted file contains ONLY the prompt addressed to the target AI. Put NO instructions for the user inside it (no "copy this", no "paste below the line", no user-facing instructions inside).
    - **Self-contained:** The prompt is completely self-contained, so the user can select-all-and-copy it, or upload it and say "read and execute the attached prompt", with nothing to edit or supply.
    - **Downloadable `.md`:** The prompt explicitly instructs the target AI to return its entire answer as a DOWNLOADABLE markdown (`.md`) file so the result can be saved directly.
-2. **Leading HTML Comment Mirror (`aw-managed-prompt`) and Metadata Log:** All prompt metadata and history live in `.aw/records/meta/<id6>.jsonl`, written by `aw prompts new` (and inspected with `aw show <id6>`). The `.prompt.md` file carries NO `---` YAML front matter; instead `aw prompts new` writes a single leading HTML comment mirror on line 1 (`<!-- aw-managed-prompt: id: <id6> | status: pending . Pipeline metadata only; not part of the prompt. Metadata: .aw/records/meta/<id6>.jsonl -->`, per spec `4sd62s` 4.1 and OQ-25). Never hand-write this comment or the metadata log.
+2. **Leading HTML Comment Mirror (`aw-managed-prompt`) and Metadata Log:** All prompt metadata and history live in `.aw/records/meta/<id6>.jsonl`, written by `aw prompts new` (and inspected with `aw show <id6>`). The `.prompt.md` file carries NO `---` YAML front matter; instead `aw prompts new` writes a single leading HTML comment mirror on line 1 (`<!-- aw-managed-prompt: id: <id6> | status: pending . Pipeline metadata only; not part of the prompt. Metadata: .aw/records/meta/<id6>.jsonl -->`, per spec `45xew-rij49` 4.1 and OQ-25). Never hand-write this comment or the metadata log.
 3. **Target Tracked Pending Lane:** `aw prompts new` writes to `.aw/records/prompts/pending/` with status `pending`. Never auto-stage or commit.
 4. **Leak Sanitizer Awareness:** Run `aw check-local-leaks` on the finished file before concluding.
 5. **Technical writing standard:** Write the prompt to `../technical-writing/technical-writing.md` and check it against every numbered requirement before concluding.
@@ -42,7 +42,9 @@ Re-read before drafting and before the exit gate:
 
 ## Step 1: Gather topic, scope, and constraints
 
-Clarify the inquiry with the user if needed:
+If topic, target AI, scope, or constraint details are missing, you must read and follow
+`../askme/askme.md` when asking the user to clarify them (one decision or clarification at
+a time, with self-contained context):
 - **Topic:** What specific technical, architectural, tooling, or domain question needs investigation?
 - **Target AI / Host:** What model or environment will run this prompt (e.g. Gemini, Claude, GPT, Perplexity, external research agent with web search)?
 - **Scope & Depth:** What specific hosts, libraries, versions, or benchmarks must be covered? What is out of scope?
@@ -128,6 +130,6 @@ Return your entire answer as a single DOWNLOADABLE markdown file named `<topic>-
 ## Reminders
 
 - Read-only with respect to product code and durable reference records.
-- `/aw research` produces a prompt for another AI; `aw research new` creates a research document once results return.
+- `/aw-research` produces a prompt for another AI; `aw research new` creates a research document once results return.
 - `aw prompts new` mints the staged file; you never hand-name a prompt or hand-write its metadata comment.
 - Never auto-commit the generated prompt.

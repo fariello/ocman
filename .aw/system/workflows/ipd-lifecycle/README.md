@@ -16,5 +16,5 @@ transaction (workflow-history line, terminal `Status:`, `git mv` to the terminal
 path-scoped commit) is a POST-gate transaction, never an `E-*`/`V-*` checklist item. The linter
 proves structure and state only; it never establishes semantic correctness.
 
-Run `/ipd-lifecycle <approved-plan-path>`, or from any agent: "read and execute
+Run `/aw-ipd-lifecycle <approved-plan-path>`, or from any agent: "read and execute
 `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`" against a named approved plan.

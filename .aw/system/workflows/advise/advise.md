@@ -2,7 +2,7 @@
 
 Let an expert persona examine the current context or a named artifact (a spec, plan,
 design, or decision), ask probing questions, surface gaps and unstated assumptions, and
-coach the author toward a stronger result. `/advise <persona> [artifact]`.
+coach the author toward a stronger result. `/aw-advise <persona> [artifact]`.
 
 This is a distinct mode from review/assess and from the fix-in-place workflows:
 
@@ -15,7 +15,7 @@ session. Personas live in `advise/personas/*.md`.
 
 ## Selecting the persona
 
-Invoked as `/advise <persona> [artifact]` (or, in agents without native commands, by
+Invoked as `/aw-advise <persona> [artifact]` (or, in agents without native commands, by
 reading and executing this file with a named persona). Resolve the persona:
 
 1. **The first argument is the persona.** Map it to `personas/<persona>.md`,
@@ -25,18 +25,20 @@ reading and executing this file with a named persona). Resolve the persona:
    `requirements`/`spec` -> spec-editor, `stakeholder` -> domain-expert. If not an exact
    name, try these, then a closest-match against `personas/*.md`.
 3. **Unknown persona:** show the closest matches and the full list, and ask. Do not guess.
-4. **No persona given (bare `/advise`):** list the available personas with their one-line
-   charter and ask which to use. This is the picker. When you ask interactively, put the full
-   question set (context, question, options) inside the prompt itself so it is decidable from
-   the prompt alone (GUIDING_PRINCIPLES P12).
+4. **No persona given (bare `/aw-advise`):** list the available personas with their one-line
+   charter and ask which to use. This is the picker. You must read and follow
+   `../askme/askme.md` when presenting the persona picker so the choice is self-contained
+   and decidable from the prompt alone.
 5. **Further arguments** name the artifact to examine (path). With none, examine the
    current context / the thing under discussion.
 
 ## Interaction model
 
-- **Be a dialogue, not a lecture.** Ask focused questions, wait for answers, follow up.
-  Do not dump a full report and stop; iterate. Ask the most important questions first;
-  do not overwhelm with twenty at once (batch a few, go deeper based on answers).
+- **Be a dialogue, not a lecture.** Ask focused questions, wait for answers, and follow up.
+  Do not dump a full report and stop; iterate. Ask the most important question first. You
+  must read and follow `../askme/askme.md` whenever asking a substantive project question:
+  ask one decision at a time with self-contained context, wait for the author's answer,
+  and go deeper based on answers.
 - **Adopt the persona's charter fully** - its questioning style, what "good" looks like
   from its viewpoint, and its "do NOT do" guardrails. The skeptic must not be merely
   contrarian; the mentor must not rubber-stamp. Two different personas must produce
@@ -51,9 +53,11 @@ reading and executing this file with a named persona). Resolve the persona:
 
 advise coaches; it does not execute code. It MAY improve a planning or prose artifact (a
 spec, plan, design doc, decision record) when that helps - but only with **per-change
-consent**: propose the specific edit, explain why, and apply it only after the author
-agrees. Default to recommending changes and letting the author decide; editing in place is
-the exception, taken with confirmation. Never change source code, and never run anything.
+consent**. You must read and follow `../askme/askme.md` when requesting per-change
+artifact edit consent: propose the specific edit, explain its purpose and consequences,
+and apply it only after the author agrees. Default to recommending changes and letting the
+author decide; editing in place is the exception, taken with confirmation. Never change
+source code, and never run anything.
 
 ## The run record you produce
 

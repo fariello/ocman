@@ -172,31 +172,8 @@ def parse_name(filename: str) -> Optional[Parsed]:
     a date), or None if the name matches no known shape (e.g. non-numeric).
     """
 
-    # Strip a known uniform-grammar facet (`<...>.<type>.md` -> `<...>.md`) so a faceted name parses
-    # identically to its bare form (spec 20260817-6pw6h5-01). Only a CLOSED-enum facet is stripped.
-    for _facet in _ARTIFACT_TYPE_FACETS:
-        _suffix = f".{_facet}.md"
-        if filename.endswith(_suffix):
-            filename = filename[: -len(_suffix)] + ".md"
-            break
-
-    m = _NEW_RE.match(filename)
-    if m:
-        return Parsed(
-            m.group("date"), m.group("hhmm"), m.group("nn"), m.group("slug"), True
-        )
-    for rx in _LEGACY_RES:
-        m = rx.match(filename)
-        if not m:
-            continue
-        gd = m.groupdict()
-        if "date" in gd and gd.get("date"):
-            date = gd["date"]
-        else:
-            # Hyphenated YYYY-MM-DD -> compact YYYYMMDD (N-1: no hyphens survive into date).
-            date = f"{gd['y']}{gd['mo']}{gd['d']}"
-        return Parsed(date, gd.get("time"), gd.get("nn"), gd["slug"], False)
-    return None
+    parsed = _naming.parse_legacy_plan_name(filename)
+    return Parsed(*parsed) if parsed is not None else None
 
 
 def is_conformant(
@@ -209,9 +186,9 @@ def is_conformant(
 
     When a clustered name carries a `.<type>` facet it must match ``expected_type`` (a plan is an
     ``ipd``); a facet of the wrong type (e.g. a plan named ``...-slug.spec.md``) is NONCONFORMANT
-    even though the facet is a known token (spec 20260817-6pw6h5-01).
+    even though the facet is a known token (spec 20260817-39zak-xis24-01).
 
-    ``require_id6`` (IPD ha55fi E-02): when True the legacy ``YYYYMMDD-HHMM-NN-<slug>`` form is NOT
+    ``require_id6`` (IPD 88div-fin86 E-02): when True the legacy ``YYYYMMDD-HHMM-NN-<slug>`` form is NOT
     accepted - only the clustered id6-bearing grammar conforms. The DEFAULT (False) preserves the
     exact prior behavior for every artifact type, so pre-cutover artifacts still validate; the
     spec-id6 checker cutover (check_engine) is the only caller that passes ``require_id6=True``, and

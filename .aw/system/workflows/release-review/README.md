@@ -9,13 +9,13 @@ This runbook is intended for OpenCode or another modern coding agent operating i
 After installation (via `install-workflows.py` at the agent-workflows repo root, which copies the workflows from the source directory and generates the command shims), OpenCode or Claude Code can invoke the generated command shims:
 
 ```text
-/release-review
+/aw-release-review
 ```
 
 Runs the full workflow, including audit, implementation, validation, final report, and push/no-push decision. The final report ENDS with an unmissable, ruled `RELEASE REVIEW DECISION` block (recommendation + named blocking/pending items + an explicit "AWAITING YOUR GO/NO-GO ... nothing is pushed until you do" line) as the literal last output. Nothing is pushed without your explicit GO; on approval, Section 9 release execution pushes and then VERIFIES CI via `gh` (bounded-timeout poll, reporting every failing job on red, degrading gracefully when `gh` is unavailable or the remote is not GitHub).
 
 ```text
-/release-review-plan
+/aw-release-review-plan
 ```
 
 Runs the audit and planning phases only. It completes Sections 1 through 6, creates the consolidated implementation plan, and stops before Section 7 implementation.
@@ -78,7 +78,7 @@ This review must also, on every run:
 After Section 1 establishes the repository baseline, the review AUTO-ENGAGES controlled parallel
 read-only audit lanes for Sections 2 through 6 whenever there are 2 or more independent audit surfaces
 (code, tests, docs, schemas, packaging, CI, deprecation). Sections 7, 8, and 9 always stay serial. This
-is not a new command; `/release-review` engages the mode per the canonical convention (a `--parallel` /
+is not a new command; `/aw-release-review` engages the mode per the canonical convention (a `--parallel` /
 `--no-parallel` instruction can force it either way). It is marked TRIAL while experience accumulates.
 The full canonical definition (auto-engage trigger, lane safety rules, coordinator-owns-mutations) lives
 in `00-run-protocol.md` ("Auto-parallel read-only audit lanes"); the rules below are its summary.

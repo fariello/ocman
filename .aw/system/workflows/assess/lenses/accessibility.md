@@ -71,7 +71,7 @@ styling must survive.
   which CONTRADICTED D42's own 256/16/none ladder and forced DECISIONS D133 to be written as an
   `aw attention`-only "exception" to a rule D42 had already superseded. D133's substance is now
   the general rule above and needs no exception. Corrected 2026-09-13 during the review of spec
-  `uonrjg`, which surfaced the contradiction.)
+  `40guz-bip54`, which surfaced the contradiction.)
 - **Motion, flashing, and redraw (Operable).** Spinners, rapid progress redraws, and
   `SGR 5` (blink) are hostile to some users (photosensitivity, vestibular, cognitive) and
   spam screen readers and log files. Keep animation to a TTY only, offer a quiet/plain
@@ -108,14 +108,15 @@ most users value them. Accessibility here is NOT "remove the nice things" - it i
 This lens still follows the harness rule: **assess and write an IPD only; never execute,
 never change the project's output.** In addition, for any finding whose fix would
 noticeably change the tool's visual character or professional polish (colors, spinners,
-box layouts, dashboards), do not silently bake a redesign into the IPD. First **ask the
-user interactively** what they want to preserve and how far to go (keep as default with
-auto-degrade? gate behind a toggle? which flag/env-var name?), and record their answers
-and any open trade-offs in the IPD. Small, non-visual fixes (adding an `ERROR:` prefix,
-honoring `NO_COLOR`, avoiding blink) do not need this consult; a visual redesign does. If
-the run is non-interactive, propose the least-disruptive option (redundant cue + honor
-`NO_COLOR`/non-TTY) and list the look/feel-changing alternatives as open questions for the
-user to decide, rather than assuming.
+box layouts, dashboards), do not silently bake a redesign into the IPD. First you must read
+and follow `../../askme/askme.md` to **ask the user interactively** (one decision at a time,
+with clear options and consequences) what they want to preserve and how far to go (keep as
+default with auto-degrade, gate behind a toggle, or which flag/env-var name to use), and
+record their answers and any open trade-offs in the IPD. Small, non-visual fixes (adding an
+`ERROR:` prefix, honoring `NO_COLOR`, avoiding blink) do not need this consult; a visual
+redesign does. If the run is non-interactive, propose the least-disruptive option (redundant
+cue + honor `NO_COLOR`/non-TTY) and list the look/feel-changing alternatives as open
+questions for the user to decide, rather than assuming.
 
 ## How to verify
 

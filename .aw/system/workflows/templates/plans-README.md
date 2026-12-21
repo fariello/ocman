@@ -34,20 +34,20 @@ The DIRECTORY records a plan's disposition (above); the plan's append-only metad
 inspected with `aw show <id6>` and `aw show <id6> --history`) records its status and history:
 
 - `draft` - a stub or partial; not ready to review or execute.
-- `to-review` - complete enough to critique; ready for `/plan-review` or a human. A
+- `to-review` - complete enough to critique; ready for `/aw-plan-review` or a human. A
   normally-drafted plan is born here; use `draft` only for an explicit "capture now, finish
   later" stub.
-- `reviewed` - `/plan-review` done, revisions applied, and gate review round recorded via
-  `aw reviews record`; awaiting human sign-off.
+- `reviewed` - `/aw-plan-review` done, revisions applied, and gate review round recorded via
+  `aw meta log-review`; awaiting human sign-off.
 - `approved` - a human signed off via `aw ipd set approved <id6> --by-human`; ready to execute.
-- `auto-approved` - ready to execute, cleared by an automated checker (e.g. `/verify-execution`)
+- `auto-approved` - ready to execute, cleared by an automated checker (e.g. `/aw-verify-execution`)
   rather than a human; used for low-complexity mechanical correctives (D65). NOT human approval;
   set only by an automated checker, never by an executor fast-tracking its own work.
 - Terminal (`executed` / `superseded` / `not-executed`) mirrors the directory; `reusable` is
   standing.
 
 Update status only through `aw ipd set`, `aw set`, and `aw ipd finalize`, and record review rounds
-through `aw reviews record` (never hand-edit `.aw/records/meta/<id6>.jsonl` or the front-matter
+through `aw meta log-review` (never hand-edit `.aw/records/meta/<id6>.jsonl` or the front-matter
 mirror; records carry no `## Workflow history` section). The plan-mutating workflows commit (never
 push) as they go, so `git log` and `aw show <id6> --history` show the progression.
 
@@ -141,5 +141,5 @@ safe to hand to any agent from its path alone:
    which finalize deliberately does not perform.
 
 This restates, at the plan level, the standing `AGENT-WORKFLOWS` execution contract (see the
-managed block in `AGENTS.md` and `CONTRIBUTING.md`); `/plan-review` and `/plan-review-long`
-verify it is present and add it if missing.
+managed block in `AGENTS.md` and `CONTRIBUTING.md`); `/aw-plan-review` verifies it is present and
+adds it if missing.

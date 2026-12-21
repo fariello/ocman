@@ -19,7 +19,7 @@ The report has two required parts and one branch:
   found nothing warranting a plan; the user declined the write; or the run was aborted (say at
   which point). Never end a producing run leaving the user unsure whether an artifact exists.
 - **Next steps** - the concrete next actions with exact commands (review the artifact,
-  `/plan-review <path>`, approve, then execute; or `/advise ...` where relevant). Never just
+  `/aw-plan-review <path>`, approve, then execute; or `/aw-advise ...` where relevant). Never just
   "done".
 
 ## Worked example: artifact(s) created
@@ -30,7 +30,7 @@ Created:
   Run record: .aw/workflow-artifacts/assess-security/20260722-143012/
 
 Next steps:
-  1. Review the IPD (optionally run /plan-review on it).
+  1. Review the IPD (optionally run /aw-plan-review on it).
   2. Approve it (set Status: approved), then execute; this workflow does not execute the plan.
 ```
 

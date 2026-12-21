@@ -23,8 +23,11 @@ If those files are absent (this workflow copied alone), apply the same rules fro
 
 ## Operating principles (MUST)
 
-- **Ask before each change.** Present each proposed change (a new benchmark file, a config
-  remedy, an HPC submission), explain why, and wait for yes/no/skip. Never batch-apply.
+- **Ask before each change.** You must read and follow `../askme/askme.md` whenever you
+  propose a benchmark file, suggest a configuration remedy, request execution consent, or
+  request per-submission High-Performance Computing (HPC) job confirmation. Ask one
+  decision at a time with self-contained context and consequences, explain why, and wait
+  for yes/no/skip. Never batch-apply.
 - **Isolation is the contract.** The benchmark suite MUST live in a dedicated `benchmarks/`
   directory (or the repo's existing convention) that ships NO import into the product, adds
   NO runtime cost when unused, and installs NO hooks into the product. The product must

@@ -34,8 +34,10 @@ run through the normal IPD -> plan-review -> approve -> execute pipeline.
 ## Protocol
 
 1. **Gather the facts.** From `$ARGUMENTS` and the user: what happened, when detected, how
-   detected, who/what was affected, current status. Ask for timestamps, logs, alerts, and
-   any operator data. Mark each fact as evidenced or reported.
+   detected, who/what was affected, current status. When asking the operator for missing
+   operational facts (timestamps, logs, alerts, or other operator data), you must read and
+   follow `../askme/askme.md` (one question at a time, with self-contained context). Mark
+   each fact as evidenced or reported.
 2. **Build the timeline:** detection -> escalation -> diagnosis -> mitigation ->
    resolution, with times. Note gaps where data is missing rather than filling them in.
 3. **Assess impact:** who/what was affected, for how long, severity, data integrity, and
@@ -47,9 +49,11 @@ run through the normal IPD -> plan-review -> approve -> execute pipeline.
 6. **Follow-up actions:** concrete, owned, prioritized. Emit each as an IPD into pending/,
    cross-referenced from the post-mortem. Tie preventive actions to the relevant assess
    lens where useful (e.g. add tests -> assess-testing; add alerting -> logging-audit).
-7. **Write and confirm:** review the post-mortem with the user; write it on confirmation;
-   list the emitted action IPDs. Create each emitted action IPD with `aw ipd scaffold` and
-   transition it with `aw ipd set to-review <id6> --message "/incident (<agent/model>): emitted
+7. **Write and confirm:** read and follow `../askme/askme.md` to review and confirm the
+   post-mortem and each emitted action IPD with the user before writing; write them only
+   on confirmation, and list the emitted action IPDs. Create each emitted action IPD with
+   `aw ipd scaffold` and
+   transition it with `aw ipd set to-review <id6> --message "/aw-incident (<agent/model>): emitted
    from post-mortem <slug>"` (or keep it `draft` if a stub; never hand-edit front matter or add
    a `## Workflow history` section). **Commit** the post-mortem and the action IPDs (with their
    metadata logs), and NEVER push (commit-only).
@@ -57,7 +61,7 @@ run through the normal IPD -> plan-review -> approve -> execute pipeline.
    (`../assess/templates/closing-report.md`): the artifacts CREATED (the post-mortem path and
    EACH action IPD path, one per line), or - if the post-mortem yielded no follow-up actions -
    that no action IPDs were created and why (only the post-mortem was written), plus the next
-   steps (review the post-mortem; `/plan-review` each action IPD, then approve).
+   steps (review the post-mortem; `/aw-plan-review` each action IPD, then approve).
 
 ## Post-mortem structure
 

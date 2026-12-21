@@ -19,7 +19,7 @@ Verify 100% of what was explicitly required actually landed. Build the requireme
 - every `E-*` execution item and its stated Expected outcome;
 - every acceptance criterion / "Required tests / validation" item;
 - every `V-*` validation item (was its Required evidence actually produced?);
-- every finding the plan agreed to fix during `/plan-review` (read the plan-review record and
+- every finding the plan agreed to fix during `/aw-plan-review` (read the plan-review record and
   `aw show <id6> --history`) - these are part of "what was required";
 - for a raw user prompt: every distinct instruction in it.
 
@@ -36,12 +36,12 @@ force a demonstration, the executor may take this honest route by discharging th
 obligations in the item's `Observed evidence:`. Absent any of the three, the requirement is not
 satisfied; a bare assertion of impossibility without a measurement is rejected as an unsupported
 excuse. Calibrated passing examples:
-- `u23gbn` V-02, which reported the demand for `PHASE_COMMITTED_INCOMPLETE` as unsatisfiable under
+- `64yor-yes38` V-02, which reported the demand for `PHASE_COMMITTED_INCOMPLETE` as unsatisfiable under
   the plan's ordering, pasted the ancestry result showing the commit is not reachable from the
   branch (`is the abandoned commit an ancestor of HEAD: False`, beside
   `classification: refused-would-overwrite`, `git rc: 1`, and `HEAD unmoved: True`), and evidenced
   the real post-commit incomplete case from E-07.
-- `akzy45` V-03, which reported the demand for intra-run requeuing as unsatisfiable under both runner
+- `50fog-jax22` V-03, which reported the demand for intra-run requeuing as unsatisfiable under both runner
   architectures (`THE PLAN'S LITERAL DEMONSTRATION IS NOT ACHIEVABLE AS WRITTEN, AND THAT IS A
   MEASUREMENT, NOT A SHORTFALL I CHOSE`), pasted the AST measurement showing `requeue_interrupted`
   and the `if retry_incomplete:` branch sit outside the dispatch loop in both `oc_runipd.run_queue`
@@ -59,14 +59,14 @@ The row-verdict obligation is stated in terms of soundness, not of a specific co
 per-row verdict MUST be produced by a mechanism whose failure is observable for that row, and the
 auditor MUST reject a per-row PASS that co-occurs with an enclosing failure (the observable signature
 of an unsound driver that appends failures after a loop rather than failing in context). Until child
-plan `t5txjk` (`nos070-02`) ships a sound driver, an honest executor may instead paste the enclosing
+plan `36xog-puz67` (`54zaq-mov82-02`) ships a sound driver, an honest executor may instead paste the enclosing
 table's verdict plus the row's inputs and expected value and state that is what was done.
-Calibrated passing example for the tabulation case: `i4c0c3` V-03/V-04, which records this exact
+Calibrated passing example for the tabulation case: `43paf-tox43` V-03/V-04, which records this exact
 substitution discipline (proving the functions were removed by commit `75b90271`, naming successor
 rows across `PreCommitExecutedGateTests.SITUATIONS` and `MergeAwareInTreeEvidenceTests.MERGE_DECISIONS`,
-and verifying row counts). Note: `i4c0c3` is cited for its substitution discipline; its per-row
+and verifying row counts). Note: `43paf-tox43` is cited for its substitution discipline; its per-row
 `[PASS]` verdict lines are explicitly NOT a model to copy because its driver shape cannot report a
-per-row failure in that table's idiom (`t5txjk` owns shipping a sound driver).
+per-row failure in that table's idiom (`36xog-puz67` owns shipping a sound driver).
 
 Even when the requirement is rated `done` under this bar, an unsatisfiable demand is a plan defect:
 the auditor must still report the contradiction as a finding (requiring the corrective IPD route
@@ -94,7 +94,7 @@ Quote the offending `path:line`. "It technically runs" is not "it honors the int
 Do not accept any "tests pass" / "lint clean" claim as evidence. RE-RUN the repo's real validation
 yourself and capture the actual output:
 
-- run the project's own commands (reuse `/verify` if available; else the commands the plan named:
+- run the project's own commands (reuse `/aw-verify` if available; else the commands the plan named:
   e.g. `python3 -m unittest discover -s tests -t .`, `aw ipd lint`, formatters, `--check` gates);
 - paste the real stdout/stderr tail and the real exit code into the run record;
 - attribute honestly: distinguish a failure INTRODUCED by this execution from a pre-existing red

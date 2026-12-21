@@ -7,7 +7,7 @@ after context loss, compaction, a crash, or a deliberate new session.
 Run this WITHIN an active, context-rich session. Its value is preserving what is NOT on disk: the
 conversation, the decisions and reasoning, the approaches tried and abandoned, the corrections
 caught, and how the maintainer wants work done. A fresh agent can already read `DECISIONS.md`,
-`TODO.md`, the plans board, and the code; it cannot recover this session's discussion. So `/handoff`
+`TODO.md`, the plans board, and the code; it cannot recover this session's discussion. So `/aw-handoff`
 is PRIMARILY a session-context capturer; the on-disk record is only a thin supporting frame.
 
 ## What this workflow does and does not do
@@ -48,12 +48,14 @@ From YOUR working memory of this session (not the disk), collect:
 
 ## Step 2: Harvest the nuance (working style, preferences, the why)
 
-Actively record the tacit layer a naive summary loses:
+Actively record the tacit layer a naive summary loses. Whenever you ask the user to clarify
+working style, preferences, or missing nuance, you must read and follow `../askme/askme.md`
+(one decision at a time, with self-contained context and consequences):
 
 - Maintainer working preferences (how they want work done): e.g. prefer installed tools over
-  hand-rolled code; ask-first via the interactive `question` tool with the recommendation first and
-  without leaking a gate's verdict; value honest pushback over agreement; encode surveyed state in
-  the filesystem; read files in large windows; token/context economy.
+  hand-rolled code; ask-first via `../askme/askme.md` and the interactive `question` tool with the
+  recommendation first and without leaking a gate's verdict; value honest pushback over agreement;
+  encode surveyed state in the filesystem; read files in large windows; token/context economy.
 - The WHY behind the current direction and the alternatives rejected (cross-reference `DECISIONS`
   entries by number) so the next session does not relitigate or silently reverse it.
 - Future intentions / roadmap: the ordered Sets, headline features, sequencing and dependencies.
@@ -80,7 +82,7 @@ Add only what a resuming session needs to orient - POINT to the record, do not r
   third party or another agent).
 - Comms inbox status (with the untrusted-payload reminder).
 - Test state AS CONTEXT: capture the actual current state (e.g. "tests red mid-fix because X"), which
-  is more useful than a green checkmark. Do not run the suite as a ritual; `/handoff` is about
+  is more useful than a green checkmark. Do not run the suite as a ritual; `/aw-handoff` is about
   transferring context, not closing out the project (a repo mid-work is fine to hand off).
 
 ## Sensitivity and privacy contract (MANDATORY)
@@ -97,11 +99,12 @@ durable, pushable file. While drafting:
    a. NOT needed for continuity -> OMIT it; leave at most a neutral pointer ("there is out-of-repo
       context the human holds; ask them if it becomes relevant"). Never restate the content in the
       pointer.
-   b. Needed for context -> REFRAME to the minimum non-sensitive form, then use the interactive
-      `question` tool to get the human's approval of the exact wording, or their choice to omit. Do
-      not write the reframed version durably until the human approves.
+   b. Needed for context -> REFRAME to the minimum non-sensitive form, then read and follow
+      `../askme/askme.md` (using the interactive `question` tool when available) to get the human's
+      approval of the exact wording, or their choice to omit, one item at a time with clear
+      consequences. Do not write the reframed version durably until the human approves.
    c. Raw secrets/credentials -> NEVER write them, reframed or not; reference by location only.
-3. When in doubt about an item, ASK rather than write it.
+3. When in doubt about an item, read and follow `../askme/askme.md` to ask rather than write it.
 
 ## Output
 
@@ -122,7 +125,7 @@ date, purpose, and a "read this first" line. Order the body so the session-conte
 
 Omit any section only with an explicit "N/A because ..." line.
 
-Structural reference (SHAPE only, not facts): `.aw/records/prompts/superseded/20260717-06nu85-01-06nu85-session-handoff-resume-here.prompt.md`
+Structural reference (SHAPE only, not facts): `.aw/records/prompts/superseded/20260717-sessionhandoff-01-14bih-wof68-session-handoff-resume-here.prompt.md`
 is a hand-authored example of the sections and the nuance layer. Copy its structure, never its
 (now-stale) specifics.
 
@@ -143,5 +146,5 @@ is a hand-authored example of the sections and the nuance layer. Copy its struct
 
 - Read-only w.r.t. product code and the durable record. Never auto-commit the handoff.
 - Session context first; the record is a thin supporting frame.
-- `/whatnext` is the short actionable "what to do next" ordering; `/handoff` is the fuller narrative
-  snapshot for full continuity. Reuse the same survey sources `/whatnext` gathers from.
+- `/aw-whatnext` is the short actionable "what to do next" ordering; `/aw-handoff` is the fuller narrative
+  snapshot for full continuity. Reuse the same survey sources `/aw-whatnext` gathers from.

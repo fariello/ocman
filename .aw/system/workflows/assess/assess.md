@@ -30,16 +30,16 @@ the workflow DOES with its findings. That is not an instruction to review plans.
 Step 0 below spends many lines discovering the plan/IPD lifecycle purely so you know WHERE
 TO FILE your output; reading that section is not assessing it.
 
-So a bare `/assess bugs` hunts defects in the PROJECT'S CODE, not in the structure, naming,
+So a bare `/aw-assess bugs` hunts defects in the PROJECT'S CODE, not in the structure, naming,
 or conformance of the IPDs under `.aw/records/plans/`. The records trees (`.aw/records/`:
 plans, specs, backlog, research, walkthroughs) are the project's process artifacts, not its
 substance, and are OUT of a bare run's scope; assess them only when a scope argument names
-them explicitly (e.g. `/assess prose .aw/records/specs/`). A lens that does not name its own
+them explicitly (e.g. `/aw-assess prose .aw/records/specs/`). A lens that does not name its own
 subject inherits this rule; it does not widen it.
 
 ## Selecting the concern (which lens)
 
-This workflow is invoked as `/assess <concern> [scope]` (or, in agents without native
+This workflow is invoked as `/aw-assess <concern> [scope]` (or, in agents without native
 commands, by reading and executing this file with a named concern). Resolve the concern
 to its lens as follows:
 
@@ -49,11 +49,15 @@ to its lens as follows:
    accessibility, `perf` -> performance, `deps` or `supply` -> supply-chain, `sec` ->
    security, `docs` -> documentation. If an argument is not an exact lens name, try
    these, then a closest-match against the available `lenses/*.md`.
-3. **Unknown concern:** if it does not resolve, show the closest-matching concern names
-   and the full list, and ask which to run. Do not guess silently.
-4. **No concern given (bare `/assess`):** list the available concerns (read the
+3. **Unknown concern:** if it does not resolve, you must read and follow
+   `../askme/askme.md` to ask which concern to run (one decision at a time, showing the
+   closest-matching concern names and the full list with clear options and consequences).
+   Do not guess silently.
+4. **No concern given (bare `/aw-assess`):** list the available concerns (read the
    `lenses/*.md` filenames) with their one-line focus, and ask the user which to assess.
-   This is the interactive picker.
+   This is the interactive picker. You must read and follow `../askme/askme.md` when
+   presenting this picker so it asks one decision at a time with clear options and
+   consequences.
 5. **Further arguments after the concern** narrow the scope (a subdirectory, module,
    feature, or set of files) or carry options. Honor them; otherwise assess the whole
    project.
@@ -160,7 +164,7 @@ Then read the selected lens file and adopt its focus, lead personas, and rubric.
    receive plans; write the plan only under the companion records root returned by
    `aw path records`. When `aw` tooling is unavailable, write the IPD using `templates/ipd.md`,
    named per the project's filename convention. In an `aw`-managed repository, transition the
-   plan with `aw ipd set to-review <id6> --message "/assess <concern> (<agent/model>):
+   plan with `aw ipd set to-review <id6> --message "/aw-assess <concern> (<agent/model>):
    assessed; proposed N changes"` (assess produces a complete proposal, which is review-ready
    by default; leave it `draft` only if you are deliberately emitting a stub). Never hand-edit
    `.aw/records/meta/<id6>.jsonl`, the front-matter mirror, or a legacy `## Workflow history`

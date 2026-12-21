@@ -1,6 +1,6 @@
 ---
 name: migrate
-description: Use when the user asks to migrate (Assess-and-plan a high-risk migration (framework/DB/dependency-major/layout): inventory the blast radius, name the invariants that must survive, and propose a staged, reversible plan with characterization tests first and per-stage rollback + verify checks. Emits an IPD; does not execute). Do not use for unrelated requests or when no migrate action was requested.
+description: Use when the user invokes /aw-migrate or asks to migrate (Assess-and-plan a high-risk migration (framework/DB/dependency-major/layout): inventory the blast radius, name the invariants that must survive, and propose a staged, reversible plan with characterization tests first and per-stage rollback + verify checks. Emits an IPD; does not execute). Do not use for unrelated requests or when no migrate action was requested.
 semantic-digest: dc2c18a4217635cd6c314f52ebb7af819c5167e43c1106a9e640d42d52cf7236
 ---
 

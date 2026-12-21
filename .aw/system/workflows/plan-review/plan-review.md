@@ -4,11 +4,9 @@ before implementation, then improving that plan in place.
 Review the plan's writing against the technical writing standard (`../technical-writing/technical-writing.md`), including requirement 12 (diagrams), and check that
 every wording fix preserves the plan's meaning, obligations, and recorded evidence.
 
-This portable single-file checklist is SERIAL BY DESIGN: it does not auto-fan-out into parallel audit
-lanes (a lone portable file spawning subagents is awkward and not universally available). For a
-multi-plan batch that should review plans in parallel, use `../plan-review-long/plan-review-long.md`,
-which auto-engages the read-only audit-lane convention (`../release-review/00-run-protocol.md`) when the
-scope ledger has 2 or more eligible plans. The two variants are otherwise kept in deliberate parity.
+This checklist is SERIAL BY DESIGN when run interactively from a single prompt: it does not
+auto-fan-out into parallel audit lanes. Detailed check instructions live in the step files under
+`steps/`, which both interactive `/aw-plan-review` runs and the tiered runner review sequence execute.
 
 ## Step 0: Scope and pre-pass
 
@@ -110,7 +108,7 @@ For each eligible plan, execute the following steps in order. When recording fin
 
 1. Read and apply `steps/_kernel.md`.
 2. Read and apply `steps/p-proofread.md`.
-3. If the plan is an Order-00 orchestrator, skip check T (orchestrators are not rated by T, per spec `k3yx72` Section 5.1). Otherwise, read and apply `steps/t-tier.md` to rate the plan as `simple`, `standard`, or `complex`.
+3. If the plan is an Order-00 orchestrator, skip check T (orchestrators are not rated by T, per spec `34var-nim29` Section 5.1). Otherwise, read and apply `steps/t-tier.md` to rate the plan as `simple`, `standard`, or `complex`.
 4. Run the checks for the assigned tier, reading and applying `steps/_findings.md` with each check:
    - **`simple` tier:**
      - Read and apply `steps/q-quick-risk.md`.
@@ -132,6 +130,6 @@ For each eligible plan, execute the following steps in order. When recording fin
      - Read and apply `steps/r1-references.md`.
      - Read and apply `steps/r2-executability.md` (child table, coverage repair loop `IPD-S408`, row check `IPD-S407`).
      - Read and apply `steps/r7-cross-plan.md` across the entire Set.
-5. Read and apply `steps/s5-questions.md` to resolve open questions and escalate unfixed gating findings.
+5. Read and apply `steps/s5-questions.md` to resolve open questions, convert any disguised prose-only human preconditions (`IPD-Q502`) into `- Blocking: yes` `OQ-*` items (or `attended: required` strictly for live keyboard/terminal/desktop interaction), and escalate unfixed gating findings.
 6. Read and apply `steps/s6-rereview.md` to decide if an additional pass is needed (looping at most twice).
-7. Read and apply `steps/s7-finalize.md` to record the review round (`aw reviews record`), status (`aw ipd set reviewed`), commit, and final report.
+7. Read and apply `steps/s7-finalize.md` to record the review round (`aw meta log-review`), status (`aw ipd set reviewed`), commit, and final report.

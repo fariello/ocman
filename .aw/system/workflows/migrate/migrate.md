@@ -20,7 +20,9 @@ still hold afterward, move in reversible steps, verify at each.
 ## Protocol
 
 1. **Scope the migration.** From `$ARGUMENTS` and the user: what is migrating from what to
-   what, and why now. Restate it and confirm.
+   what, and why now. You must read and follow `../askme/askme.md` when confirming the
+   migration scope or asking the human to resolve any blocking migration decision (one
+   decision at a time, with self-contained context and consequences).
 2. **Inventory the blast radius.** Find everything the change touches: call sites, schemas,
    configs, serialized data, public contracts, docs, tests, CI, dependents. Be concrete
    and evidence-based (cite files); do not hand-wave "it is used widely".
@@ -38,14 +40,14 @@ still hold afterward, move in reversible steps, verify at each.
 5. **Risk and rollback:** the highest-risk stages, the point of no return (if any, flag it
    loudly), and the rollback for each stage.
 6. **Write the IPD** with the structure below in pending/ using `aw ipd scaffold`, then
-   transition it with `aw ipd set to-review <id6> --message "/migrate (<agent/model>): assessed
+   transition it with `aw ipd set to-review <id6> --message "/aw-migrate (<agent/model>): assessed
    migration; emitted IPD"` (or keep it `draft` if deliberately a stub; never hand-edit front
    matter or add a `## Workflow history` section). **Commit** the IPD (and its metadata log)
    and NEVER push (commit-only). Recommend `plan-review` before execution given the risk.
 7. **Closing report.** End by presenting the shared closing report
    (`../assess/templates/closing-report.md`): the artifact CREATED (the IPD path), or - if you
    concluded the migration should not proceed and wrote no IPD - that none was created and why,
-   plus the next steps (`/plan-review` the IPD given the risk, then approve).
+   plus the next steps (`/aw-plan-review` the IPD given the risk, then approve).
 
 ## Migration IPD structure
 

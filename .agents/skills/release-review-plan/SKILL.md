@@ -1,6 +1,6 @@
 ---
 name: release-review-plan
-description: Use when the user asks to release-review-plan (Release review in planning-only mode: audit and consolidated implementation plan, stopping before implementation). Do not use for unrelated requests or when no release-review-plan action was requested.
+description: Use when the user invokes /aw-release-review-plan or asks to release-review-plan (Release review in planning-only mode: audit and consolidated implementation plan, stopping before implementation). Do not use for unrelated requests or when no release-review-plan action was requested.
 semantic-digest: 7be68ded659477cf7dafad749373fc754bf36e20fd2baa7b758c839c332ff48a
 ---
 

@@ -22,8 +22,11 @@ only propose changes for the non-conformant items.
 
 ## Operating principles (MUST)
 
-- **Ask before each change.** Present each proposed change, explain why, and wait for
-  the user's yes/no/skip before doing it. Never batch-apply without consent.
+- **Ask before each change.** You must read and follow `../askme/askme.md` whenever you
+  present a proposed change or choice to the user (including license choice, CI checkup
+  choice, and local-leaks default-NO/YES confirmations). Ask one decision at a time with
+  self-contained context and consequences, explain why the change is proposed, and wait
+  for the user's yes/no/skip before applying it. Never batch-apply without consent.
 - **Idempotent + respectful.** Detect what already exists; do not overwrite or duplicate
   it. Re-running should converge, not churn. If a thing is already done, say "already
   set up" and move on.
@@ -75,7 +78,7 @@ only on confirmation. Mark clearly when a step is already-satisfied so re-runs a
 
 If `.aw/system/workflows/` is absent, offer to run the installer (`install-workflows.py`, at
 the agent-workflows repo root; not present inside an installed target)
-so `/release-review`, `/assess-*`, etc. are available. If it is present but **outdated**
+so `/aw-release-review`, `/aw-assess`, etc. are available. If it is present but **outdated**
 (the drift check in Step 0 found renamed/removed/missing files vs. the source), offer to
 re-run the installer to update it (it clean-syncs and regenerates shims). This is the
 natural first step (setup-repo may itself have been run from an installed copy).
@@ -234,8 +237,8 @@ force-push, and enable secret-scanning/Dependabot if the host offers it.
 
 Summarize: what was set up, what was skipped (and why), what tools were installed, and
 the out-of-repo/advisory items the user must do themselves. Remind them the changes are
-staged (not committed) and suggest a single setup commit. Point them at `/release-review`
-and the relevant `/assess-*` workflows for deeper, ongoing checks.
+staged (not committed) and suggest a single setup commit. Point them at `/aw-release-review`
+and the relevant `/aw-assess` workflows for deeper, ongoing checks.
 
 **Clear the setup reminder:** Upon reaching this successful terminal summary, remove the per-repo reminder file `.aw/setup-repo-needed.md` (e.g. `rm -f .aw/setup-repo-needed.md`) to mark setup complete. If the workflow was interrupted, cancelled, or failed validation, do NOT remove it; leave the reminder in place so this repo still shows setup as pending. (The old `aw complete setup-repo` action verb was removed; the gitignored marker file, which documents "delete this file to dismiss", is now the clear mechanism.)
 

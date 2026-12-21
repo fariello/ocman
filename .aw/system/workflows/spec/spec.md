@@ -11,13 +11,13 @@ does not write code.
 Write the spec to the technical writing standard (`../technical-writing/technical-writing.md`): check the complete draft against
 every numbered requirement, including requirement 12 (diagrams), before you present it.
 
-## Division of labor with `/advise spec-editor`
+## Division of labor with `/aw-advise spec-editor`
 
 - **`spec` PRODUCES the artifact** (this workflow): it drafts the specification document.
-- **`/advise spec-editor` INTERROGATES it** (the advise persona): an interactive session
+- **`/aw-advise spec-editor` INTERROGATES it** (the advise persona): an interactive session
   that pressure-tests an existing spec for ambiguity and missing criteria.
 
-Natural flow: `spec` to draft, then `/advise spec-editor` to harden it, then `plan-review`
+Natural flow: `spec` to draft, then `/aw-advise spec-editor` to harden it, then `plan-review`
 before building. Do not duplicate the spec-editor's interrogation here; draft well, then
 hand off.
 
@@ -34,9 +34,10 @@ before writing.
 
 1. **Understand the request.** Read `$ARGUMENTS` and any referenced material. Restate the
    request in one or two sentences and confirm you have it right before going further.
-2. **Interview for the essentials** (ask in small batches, not all at once; when a question
-   is a picker/decision, put its full question set - context, question, options - inside the
-   interactive prompt itself, per GUIDING_PRINCIPLES P12):
+2. **Interview for the essentials.** You must read and follow `../askme/askme.md` for all
+   interview decisions, location confirmation, and draft confirmations. Ask one decision at
+   a time with self-contained context and consequences, wait for the user's answer, and
+   record each answer before asking the next question. Cover:
    - The problem and the goal (the job to be done, and for whom).
    - Non-goals and explicit scope boundaries.
    - Users/actors and their key scenarios.
@@ -49,14 +50,14 @@ before writing.
    the file.
 5. **Write the file** to the confirmed location (creating it with `aw specs new` in an
    `aw`-managed repository), record the drafting note via `aw specs note <id6> --message
-   "/spec (<agent/model>): drafted spec"` (or transition to `to-review` with `aw specs set
-   to-review <id6> --message "/spec (<agent/model>): drafted spec"`; never hand-edit front
+   "/aw-spec (<agent/model>): drafted spec"` (or transition to `to-review` with `aw specs set
+   to-review <id6> --message "/aw-spec (<agent/model>): drafted spec"`; never hand-edit front
    matter or add a `## Workflow history` section), then **commit** it (and its metadata log)
    and NEVER push (commit-only).
 6. **Closing report.** End by presenting the shared closing report
    (`../assess/templates/closing-report.md`): the artifact CREATED (the spec file path), or -
    if the user declined the write - that none was created and why, plus the next steps:
-   `/advise spec-editor <file>` to harden it, then `/plan-review` on the implementation plan
+   `/aw-advise spec-editor <file>` to harden it, then `/aw-plan-review` on the implementation plan
    when one exists.
 
 ## Spec structure
@@ -85,6 +86,6 @@ before writing.
 
 ## Reminders
 
-- Draft, then hand off to `/advise spec-editor` and `/plan-review`.
+- Draft, then hand off to `/aw-advise spec-editor` and `/aw-plan-review`.
 - Testable goals and acceptance criteria are the point; vague specs fail review.
 - Mark assumptions explicitly; do not guess to fill a gap.

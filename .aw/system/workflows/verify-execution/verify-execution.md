@@ -4,8 +4,8 @@ Treat this file as the controlling instruction for verifying that an EXECUTED im
 plan (IPD) was actually implemented as written, and for emitting a corrective plan when it was
 not. This is how one agent cross-checks another agent's (or a past session's) execution.
 
-It is the post-execution sibling of the reviews: `/plan-review` reviews a plan BEFORE building;
-`/release-review` reviews a whole repo before shipping; `/verify-execution` reviews whether a
+It is the post-execution sibling of the reviews: `/aw-plan-review` reviews a plan BEFORE building;
+`/aw-release-review` reviews a whole repo before shipping; `/aw-verify-execution` reviews whether a
 specific plan's execution MATCHES the plan.
 
 It shares this framework's policies rather than redefining them:
@@ -66,7 +66,7 @@ into the wrong commit, and a detached-HEAD investigation stranded a file.)
    - its ordered proposed changes;
    - its required tests / validation and acceptance criteria;
    - its spec/doc-sync obligations;
-   - any findings it agreed to fix during `/plan-review` (read the plan-review record and
+   - any findings it agreed to fix during `/aw-plan-review` (read the plan-review record and
      `aw show <id6> --history`) - these are part of "what was required".
 3. **Discover the project's conventions** you will judge against (do not hardcode): guiding
    principles, the plan lifecycle/status vocabulary, the test/validation commands.
@@ -119,8 +119,8 @@ Record each with `path:line` evidence and a Severity + Remediation Risk (for the
 This step is MANDATORY and empirical. A "tests pass" / "lint clean" claim is NOT evidence; you must
 re-run the commands yourself and capture their real output.
 
-1. Run the project's actual validation by reusing `/verify` (discover and run the repo's own
-   test/lint/build/type-check commands; capture real exit codes). If `/verify` is unavailable, run the
+1. Run the project's actual validation by reusing `/aw-verify` (discover and run the repo's own
+   test/lint/build/type-check commands; capture real exit codes). If `/aw-verify` is unavailable, run the
    validation the plan itself specified.
 2. CAPTURE the real stdout/stderr tail and the real exit code, and paste them into the run record and
    report (e.g. the `Ran N tests ... OK` summary line, the `aw ipd lint` disposition, the `--check`
@@ -175,7 +175,7 @@ corrective IPD in `.aw/records/plans/pending/` using `aw ipd scaffold` that:
 the correction is fully specified, has zero open questions, corrects already-reviewed work, and is
 LOW-COMPLEXITY/low-risk - judged by COMPLEXITY, not file count (a large mechanical `foo`->`bar` sweep
 can auto-approve; a small risky refactor of critical logic cannot). Transition it via
-`aw ipd set auto-approved <id6> --message "auto-approved by /verify-execution <date>; not human-reviewed; <rationale>"`
+`aw ipd set auto-approved <id6> --message "auto-approved by /aw-verify-execution <date>; not human-reviewed; <rationale>"`
 (never hand-edit front matter or add a `## Workflow history` section). Otherwise transition it with
 `aw ipd set to-review <id6> --message "..."`. Err toward `to-review` ONLY on genuine complexity uncertainty
 (do not be super-cautious for its own sake - this corrects an already-hyper-cautious reviewed plan).
