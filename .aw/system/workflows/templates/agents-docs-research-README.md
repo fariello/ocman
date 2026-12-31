@@ -3,6 +3,13 @@
 Durable research, technology surveys, and structured analysis that an agent relied on to support a
 design or architecture decision, kept for provenance and cold-start handoff (GUIDING_PRINCIPLES P4).
 
+**Before creating or editing a research artifact, read this README.** Use `aw research` (`new`,
+`new-comparison`, `mv`, `set-assign`, `promote`), `aw adopt`, and `aw archive` rather than
+hand-naming files or hand-editing `.aw/records/meta/<id6>.jsonl` or YAML front matter. When a
+research document cites repository code or documentation, use durable anchors (`path::Symbol`,
+`path#Heading`, or `path` "text"; line numbers are hints only) and verify citations with
+`aw check citations`.
+
 ## Naming and identity
 
 Research artifacts follow the grammar (see `aw research --help` and `.aw/system/workflows/index.md`):

@@ -78,6 +78,44 @@ secondary sources; gather from all before reasoning about order.
 - **Anything else that obviously holds pending work** in this repo (a `git status` for
   uncommitted work in progress, an open item in `aw show <id6> --history`, etc.). Use judgment.
 
+## Attention status mappings and lifecycle rules
+
+Use `aw attention` (read-only; `--format json` for machine output, `--check` to fail closed in CI,
+`--all` to include `parked` items) instead of scanning raw files. See `aw attention --help`,
+`aw backlog --help`, and `aw specs --help` for full options.
+
+- **Specifications (`aw specs`):** `aw specs` (`new`, `set`, `note`, `check`) owns specification
+  status and history in the metadata event log (inspect with `aw show <id6>` and
+  `aw show <id6> --history`).
+  - Create a specification with `aw specs new --title "..." --slug <slug> --apply`. This command
+    mints an `id6`, writes `YYYYMMDD-<id6>-01-<id6>-<slug>.spec.md` with its two-key `id`/`status`
+    front-matter mirror, and initializes its metadata log.
+  - Status moves through the closed enum `draft` -> `to-review` -> `reviewed` -> `approved` ->
+    `implementing` -> `implemented`, plus `deferred`, `parked`, and `superseded`, via
+    `aw specs set` (or `aw set`), which updates both the metadata log and the front-matter mirror.
+  - Record human approval with `aw specs set approved <id6> --by-human --message "<why>"` (or
+    `aw specs set <path> --status approved --by-human`). This flag is an explicit attested speed
+    bump; it requires no TTY and makes no claim that the caller is human.
+  - A `deferred` specification must carry a typed gate set via
+    `aw specs set deferred <id6> --gate-kind <kind> --gate-ref <ref>`.
+  - Managed worker lanes (`AW_EXECUTION_ROLE=worker`, invariant `C-8`) must not set `implemented`
+    directly, even with `--evidence`.
+  - When the final linked plan or orchestrator finishes, `aw` deterministically advances completed
+    specifications (`approved` -> `implementing` -> `implemented` and `implementing` ->
+    `implemented`) and completed backlog items (`open` or `graduated` -> `done`) with cited
+    executed-IPD evidence, governed by `lifecycle_automation_policy` (condition `C-7`).
+- **Backlog items (`aw backlog`):** Committed lightweight work lives in the backlog tree (managed
+  by `aw backlog new|set|check`) and maps into `aw attention` as follows:
+  - `open` -> `ready`
+  - `graduated` -> `active` (design handed off to a plan or specification; code not yet written)
+  - gated items -> `blocked`
+  - `done` -> `done`
+  - uncommitted `parked` items -> hidden until `aw attention --all`
+- **`TODO.md` deprecation:** `TODO.md` is not scanned as a work surface. No status is read from
+  it, and items written there never appear in `aw attention` or `/aw-whatnext`. File tracked work
+  with `aw backlog new` (or write a plan under the plans `pending/` directory when already
+  designed) and reserve `TODO.md` for durable notes only.
+
 ## Step 2: Reason about what actually matters
 
 Having gathered everything, THINK about relative priority on the merits of THIS repo's

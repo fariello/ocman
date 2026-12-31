@@ -1648,7 +1648,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "11a029cd6c581df48f2ea5aaec35258efccbac0fd7cd3b9139022fb371215d8e"
+      "sha256": "92d400498e05f83f7bf970695d46044a9cb18dc32b0b648ae3d58a365f344423"
     },
     ".aw/system/workflows/README.md": {
       "host": "",
@@ -1720,7 +1720,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "a2639995bbe59116fe58e46a0032d6ddf3006808d74f8cbdf65d6c40b5815433"
+      "sha256": "280eef9ad0e2667c26744540fb15ee3324e5c764e88c9db2b9e9bd2627012a0e"
     },
     ".aw/system/workflows/askme/rationale.md": {
       "host": "",
@@ -2044,7 +2044,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "7e7da9247627fb08ea4faa31536463c9446ee550009ec774a40be99d0059e862"
+      "sha256": "c56ce04d44ef42afabb42d6557e03c6fcf51f55cff6b72382f3a296308a1a11c"
     },
     ".aw/system/workflows/getting-started/README.md": {
       "host": "",
@@ -2086,7 +2086,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "7152d1f9da5fb60e1d20c4815af0370e105e8bbd19b8bfc50afcce15acfac568"
+      "sha256": "a9efd6e40eb5134a2e5ff1ab471fd23ad7d39b00a0c5f0bfec0fba5c9793de8a"
     },
     ".aw/system/workflows/ipd-lifecycle/README.md": {
       "host": "",
@@ -2098,7 +2098,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "ad7bd9501f0b7d0da1c8b529e190878d7f64c98f853a01fc64a1f3e537a2eb4e"
+      "sha256": "4fcb9aa4e9e5233737b47711f15175af1d94eb982ace69a4a2304d54a246c1ff"
     },
     ".aw/system/workflows/list-workflows/README.md": {
       "host": "",
@@ -2176,7 +2176,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "03b47e3290cb93a000dd54bae2b4ad27a70233a41b359abd9e953fca6733e9c6"
+      "sha256": "64899fe3cc999017243961bcc8f020a840e275b37cc283897b915b2325f73483"
     },
     ".aw/system/workflows/plan-review/steps/r2-executability.md": {
       "host": "",
@@ -2446,13 +2446,13 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "8a4a85b5f6dc2c0e4cc8434ec946daa89992631b0cf8cf31996f6948750e4bc4"
+      "sha256": "96ca21908dd53ac2ce08ffb7364a81bcfe50a9ad85d69d558a3392d10df30628"
     },
     ".aw/system/workflows/setup-repo/setup-repo.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "1181fdc579c47de76da303e89cc84675de014c4634fc0396a6cb55057dc7d2a2"
+      "sha256": "6594b031afe91d195bf2e5830f90646748531a97ab0bd3b7a23fb47f96777a89"
     },
     ".aw/system/workflows/setup-repo/tools/normalize_plan_names.py": {
       "host": "",
@@ -2512,43 +2512,43 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "604b435ea4a0d65ae477dd5a12769f83741536aa43b96f3d512b0f0f6d7f6355"
+      "sha256": "a73525933f92ba0085224a612335dce94c70c1ffea46173a3a1640f12653c79b"
     },
     ".aw/system/workflows/templates/agents-docs-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "48def04109042e03412f8b85965a7076a0a2cce263a995624c615c8b19834db4"
+      "sha256": "d298aa15ad827b33d5dfc9754fd3bf7a7e083e5204d2bdba7481a1da9df86ea0"
     },
     ".aw/system/workflows/templates/agents-docs-prompts-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "b54df710a403e1c4a882d63c08053dee59c5e1eda6468cfb248e35f3f04287c3"
+      "sha256": "476a1181410406f3ffbfc728065eafef89755b039aef7eef62fd67ef603ab8bd"
     },
     ".aw/system/workflows/templates/agents-docs-research-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "846c6f18581ea58229135c26379043c9eda92363b2d79f067f04900cef3bb078"
+      "sha256": "54309a11a73a6ca0e93730262e2d3974e85c44261cdb2f48c50d4280118dc2dd"
     },
     ".aw/system/workflows/templates/agents-docs-specs-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "44fe02968cae7e9ddeac600018a85a571f76ae4f16c8c35312effdc257458cc6"
+      "sha256": "7c779d8fed6551b810936a277a8af9e0cfde7f5b7bf37c3bd0a716d771b86b11"
     },
     ".aw/system/workflows/templates/agents-docs-walkthroughs-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "19badd151056e38e973d38a32b783e685311c58c1d3a61943b931e768a4a33c8"
+      "sha256": "33480f446035b11c49998bd60c5ea0d76c4809fc8e51ecbe7301c8824a46042c"
     },
     ".aw/system/workflows/templates/agents-legacy-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "cec5b6766b17ee049872cb401bb05699e1199810bc8240afa27806acbfa91047"
+      "sha256": "633836503a5e5ee14729db7cd073e8eed43c045781a4ac6e15e1f2598700196e"
     },
     ".aw/system/workflows/templates/aw-inbox-README.md": {
       "host": "",
@@ -2560,7 +2560,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "486d357ba85d676b93685f3302576aaa7f461581732a2a48ae54246054d57d36"
+      "sha256": "8ef37a2d07515939c9f358fb0943df6c4cf9e9e07a63e386411b6e567ed86893"
     },
     ".aw/system/workflows/templates/plans-executed-README.md": {
       "host": "",
@@ -2584,7 +2584,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "95d70466435d8b4d306cb185f48ec72b1aca9e5b06ae29b8b9d8048039705e6f"
+      "sha256": "3a25b8db2b41dc4d8f908234eaf2a35420ac4763277319f81109081105918463"
     },
     ".aw/system/workflows/templates/plans-superseded-README.md": {
       "host": "",
@@ -2596,7 +2596,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "c047dba1fb35bac3aac7229b22fa395be1504adb1b442e48ef56dd133159ab80"
+      "sha256": "aafdd37d4ccd98518e87dfdebe19e6dc5d79abba2e921aead2f9f31d50eb25d0"
     },
     ".aw/system/workflows/templates/prompts-executed-README.md": {
       "host": "",
@@ -2692,7 +2692,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "5e40e47db8bdaa3816fa4ddb076176dd159fdcd1fd79738255588fd233c1064d"
+      "sha256": "5080a9c03ee98bb87eaa32bd4d6eafd2f000142a526d8c5e1d2902b4d29710fc"
     },
     ".claude/commands/README.md": {
       "host": "claude",
@@ -3028,7 +3028,7 @@
       "host": "",
       "kind": "section",
       "logical_id": "pointer",
-      "sha256": "ac565a905565434ef920c018b50ace753d9ec4c7aad21424d28fa5c71c5ec20e"
+      "sha256": "dc80f706eb95ef5ddca46f92f89e4b3ed0fa98ee87d9bb851f432e00356724e1"
     },
     "AGENTS.md#aw:reporting": {
       "host": "",
@@ -3037,7 +3037,7 @@
       "sha256": "46970f75c6d377d7b6280eb07f05ff97f4a6ab3a305120fb5e433b1ad3469078"
     }
   },
-  "installed_version": "1.3.0rc2.dev17296+g0812a23c9",
+  "installed_version": "1.3.0rc2.dev18432+gb8479600a",
   "installer": "agent-workflows",
   "managed_sections": {},
   "schema_version": 1

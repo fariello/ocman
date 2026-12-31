@@ -1,7 +1,15 @@
 # .aw/records/plans/
 
-Your Implementation Plan Documents (IPDs), organized by lifecycle state. Create plans with
-`aw ipd scaffold`, which mints a unique `<id6>`, writes the uniform artifact filename
+Your Implementation Plan Documents (IPDs), organized by lifecycle state.
+
+**Before creating or editing a plan, read this README.** Create plans with
+`aw ipd scaffold` (or `aw ipd quick`), update status and metadata through `aw ipd set`,
+`aw group plans`, `aw rename plans`, `aw meta log-review`, and `aw ipd finalize`, and never
+hand-name files or hand-edit `.aw/records/meta/<id6>.jsonl` or YAML front matter. When a plan
+cites repository code or documentation, use durable anchors (`path::Symbol`, `path#Heading`, or
+`path` "text"; line numbers are hints only) and verify citations with `aw check citations`.
+
+`aw ipd scaffold` mints a unique `<id6>`, writes the uniform artifact filename
 `YYYYMMDD-<setid>-NN-<id6>-<slug>.ipd.md` (`NN` is a two-digit order, with `00` reserved for an
 orchestrator plan and `01+` for child plans; `<slug>` is lowercase kebab-case), writes the two-key
 `id`/`status` YAML front-matter mirror and `aw-managed` banner, and initializes the plan's metadata
@@ -112,6 +120,72 @@ When declaring a `.aw/records/` artifact in `scope_paths` (inspected with `aw sh
 
 instead of a literal status path like `.aw/records/backlog/open/<id6>-<slug>.backlog.md`. The glob form survives status moves between disposition directories and is recommended but optional. Adding a glob entry mid-execution is not widening-eligible under an active receipt, so declare globs at authoring. A mistyped glob is not caught by `aw check` or the runner's dispatch refusal, surfacing only at finalize reconciliation. This spelling applies only to `.aw/records/` artifacts, never to source paths, where literal entries keep the scope fence tight. See Section 4.5 of the IPD structure spec.
 
+## Acting on a backlog item (graduate, implement, or execute)
+
+When asked to graduate, implement, or execute a backlog item, complete the graduation work in one
+pass rather than stopping halfway to ask for permission you already have:
+
+1. **Approve needed specifications.** Write any specification the work needs and record the
+   maintainer's instruction as the approval attestation
+   (`aw specs set <path> --status approved --by-human --message ...`) rather than stopping for a
+   separate approval round trip.
+2. **Author review-ready plans.** Write every plan at status `to-review` (never `draft`) with no
+   `TODO` placeholders, real citations using durable anchors, a complete `E-*`/`V-*` bijection,
+   and concrete pasted evidence required by each `V-*` item (`aw ipd lint` must report
+   `conforming`).
+3. **Carry provenance and release gates.** Link each plan to its backlog item with
+   `aw ipd scaffold --from-backlog <item-id6>` (which inherits the item's release gate) or
+   `aw ipd set <status> <plan> --from-backlog <item-id6> --blocks-release <release-id6|next>`.
+   Link each specification with `aw specs set <status> <spec> --from-backlog <item-id6>`, adding
+   `--blocks-release <release-id6|next>` when the backlog item carries a release gate.
+4. **Resolve open questions from evidence first.** Resolve blocking open questions from
+   repository evidence and cite that evidence. Ask the human only when the repository cannot
+   answer or the decision belongs to the human (scope, priority, risk appetite, or public
+   contracts).
+5. **Graduate only after every gate passes.** Set the backlog item to `graduated`, NOT `done`,
+   and only once every plan you wrote is `to-review` or later, lints, and, for an orchestrator,
+   passes `aw ipd coverage <id6>`: `aw backlog set graduated` refuses otherwise. `graduated` means
+   the design is handed off, while `done` means the code is written and validated.
+
+## Orchestrator plans (orchestration checklist and retirement)
+
+AN ORCHESTRATOR HOLDS ORCHESTRATION, NOT WORK OF ITS OWN. An Order-0 orchestrator must carry a
+`## Child IPDs` table and a checklist of `CONFIRM <child-id6> REACHED <status>` rows so a Set
+executes completely and in order even when run without an automated runner. Never delete an
+orchestrator's checklist rows. Do not place childless work on the parent (such as producing a
+deliverable, establishing a baseline before children run, or reconciling records afterwards).
+
+The reason is mechanical: the runner RETIRES an orchestrator once every child has reached a
+terminal status (`executed`, `superseded`, or `not-executed`) and deliberately skips the
+pre-transition E/V checkpoint on the premise that nobody performs the parent's own items. Work
+parked only on the parent would be marked complete without being performed or verified. A
+deliberately retired `superseded` or `not-executed` child ends its participation in the Set,
+while an `executed:` dependency edge still requires `executed`.
+
+When you author a Set and find a step on the Order-0 orchestrator that no child covers, add a
+new child plan that owns that work and add its row to the parent's `## Child IPDs` table rather
+than deleting parent checklist items. Every plan with `plan_role: orchestrator` carries child
+orchestration rows, and the orchestrator coverage gate (`aw ipd coverage <id6>`) verifies child
+coverage before setting `to-review`, `reviewed`, `approved`, or `graduated`, and again before
+runner retirement.
+
+## Amending specifications in a plan
+
+A PLAN MAY AMEND A SPEC, AND MUST DECLARE IT. Specifications are living contracts rather than
+immutable history: a plan that changes behavior governed by a specification should carry the
+specification amendment in the same change so code and specification stay aligned.
+
+Two obligations apply whenever a plan modifies a specification:
+
+1. **Declare every `.spec.md` file in `Scope-Paths`.** Both runners (`aw oc run` and
+   `aw agy run`) announce declared specification edits before a run starts, reconcile actual
+   changes against `Scope-Paths` at finalize, and report beside the run summary which
+   specifications were declared and which were actually changed (including any undeclared
+   specification edit, any item whose reconciliation refused or never finalized, and a one-line
+   error if spec-edit computation fails so silence always means no declared specification edits).
+2. **Explain why in `## Spec / documentation sync`.** State why the specification changes so
+   reviewers can evaluate contract impact for downstream plans.
+
 ## Execution contract in every plan's gate
 
 Every IPD's `Approval and execution gate` MUST carry an execution contract so the plan is
@@ -141,5 +215,4 @@ safe to hand to any agent from its path alone:
    which finalize deliberately does not perform.
 
 This restates, at the plan level, the standing `AGENT-WORKFLOWS` execution contract (see the
-managed block in `AGENTS.md` and `CONTRIBUTING.md`); `/aw-plan-review` verifies it is present and
-adds it if missing.
+managed block in `AGENTS.md`); `/aw-plan-review` verifies it is present and adds it if missing.

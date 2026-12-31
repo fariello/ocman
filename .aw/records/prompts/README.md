@@ -5,9 +5,14 @@ grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>.prompt.md` (the creating machine's loc
 is the Set id, defaulting to the slug for a prompt that belongs to no group; `NN` is the order
 within that Set; `<id6>` is the prompt's own stable 6-character citation handle; `<slug>` is
 lowercase kebab-case; `.prompt` is the uniform artifact-type facet), the same convention as plans
-and specs. Do NOT hand-name a staged prompt: `aw prompts new` mints the `id6`, initializes
-`.aw/records/meta/<id6>.jsonl`, and writes the leading metadata mirror comment (dry-run by default,
-`--apply` to write, never auto-staged).
+and specs.
+
+**Before creating or editing a staged prompt, read this README.** Create, transition, and rename
+tracked prompts with `aw prompts new`, `aw prompts set`, `aw rename prompts`, and `aw describe`
+rather than hand-naming files or hand-editing `.aw/records/meta/<id6>.jsonl` or the leading metadata
+comment (`aw prompts new` is dry-run by default; pass `--apply` to write, never auto-staged). When a
+prompt cites repository code or documentation, use durable anchors (`path::Symbol`, `path#Heading`,
+or `path` "text"; line numbers are hints only) and verify citations with `aw check citations`.
 
 Any pre-cutover legacy `YYYYMMDD-HHMM-NN-<slug>.prompt.md` names are converted to the clustered
 grammar by `aw migrate metadata` (or individually with `aw rename prompts <legacy-name> --to-id6`).
@@ -16,7 +21,7 @@ All `aw`-owned metadata and event history live in `.aw/records/meta/<id6>.jsonl`
 `aw show <id6>` and `aw show <id6> --history`; never hand-edited). To keep the prompt upload-ready
 with zero visible non-prompt lines, the `.prompt.md` file carries NO `---` YAML front matter and NO
 `## Workflow history` section; instead it carries its `id` and `status` mirror plus pointer notice
-in a SINGLE leading HTML comment on line 1 (spec `4sd62s` 4.1, OQ-25):
+in a SINGLE leading HTML comment on line 1 (spec `45xew-rij49` 4.1, OQ-25):
 
 ```text
 <!-- aw-managed-prompt: id: <id6> | status: <status> . Pipeline metadata only; not part of the prompt. Metadata: .aw/records/meta/<id6>.jsonl -->
@@ -24,7 +29,7 @@ in a SINGLE leading HTML comment on line 1 (spec `4sd62s` 4.1, OQ-25):
 
 Recognized prompt kinds (recorded as `prompt_kind` in the prompt's metadata log, set via
 `aw prompts new --kind ...`): `run-once` and `research` prompts QUEUED to be executed (the original
-staging use), and `session-handoff` resume prompts produced by `/handoff` (a prompt for the NEXT
+staging use), and `session-handoff` resume prompts produced by `/aw-handoff` (a prompt for the NEXT
 session rather than a task to run now). Handoff drafts are written to the gitignored `untracked/`
 lane (below) and promoted only after review.
 
@@ -69,7 +74,7 @@ preserves the record and the reason.
 ## The `untracked/` quarantine lane (gitignored) - DECISIONS D94
 
 `.aw/records/prompts/untracked/` is a GITIGNORED quarantine lane for raw, sensitive, or
-work-in-progress prompts that must NOT be accidentally committed - most importantly `/handoff`
+work-in-progress prompts that must NOT be accidentally committed - most importantly `/aw-handoff`
 session-handoff drafts, which capture raw session context. It mirrors the inter-agent comms
 `untracked/` lane (D81): the directory you write to IS the privilege level.
 

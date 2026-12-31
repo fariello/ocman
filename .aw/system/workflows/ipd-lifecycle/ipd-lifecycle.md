@@ -11,6 +11,33 @@ STRUCTURE and STATE only; it never establishes semantic correctness, coverage, e
 sufficiency, or truthful classification. Semantic judgment (did the work actually happen, is the
 pasted evidence real) remains the executor's and reviewer's responsibility.
 
+## Authoring tools and anti-forgery attestation contract
+
+When authoring or executing an Implementation Plan Document (IPD), use the AW tools rather than
+hand-numbering IDs or hand-placing checklists:
+
+- Run `aw ipd scaffold` to create a conformant skeleton and metadata log with no review event.
+- Run `aw ipd sync` to assign `E-*` and `V-*` IDs and generate matching validation skeletons.
+- Run `aw ipd lint` to verify plan structure and lifecycle state deterministically.
+- Consult this workflow, the plans tree README (`plans/README.md`), and `aw ipd --help` for the
+  full structural contract (section order, execution and validation checklists, E/V bijection,
+  states, metadata, and the lifecycle transaction).
+
+NEVER WRITE ANOTHER ROLE'S ATTESTATION. Some metadata and checklist fields are outputs of a role
+you are not performing, and hand-editing a metadata log or front-matter mirror forges the evidence
+that gates read:
+
+- **Review readiness:** `readiness` (`go`, `go-pending-approval`, `no-go`) is an output of
+  `/aw-plan-review` recorded as a `review` event in the plan's metadata log by
+  `aw meta log-review`. Never write `readiness` by hand while authoring; absence of a review event
+  is the expected state and keeps gates fail-closed.
+- **Metadata logs:** Never hand-edit `.aw/records/meta/<id6>.jsonl` (or the metadata log in a
+  legacy layout) or its front-matter mirror. `aw check meta` and `aw ipd lint` fail closed on
+  unattested or tampered metadata; repair metadata drift only via `aw meta repair <id6>`.
+- **Approval, evidence, and execution state:** Never forge human approval (recorded only via
+  `aw ipd set approved <id6> --by-human`), a `V-*` `Observed evidence` block you did not observe,
+  or `Execution state: performed` for work you did not perform.
+
 ## Preconditions (before execution may start)
 
 1. The controlling SPEC (if the plan implements one) is formally approved by the human maintainer.
@@ -84,6 +111,10 @@ question), it follows `../technical-writing/technical-writing.md`; it never rewr
 results, or recorded metadata log history (`aw show <id6> --history`) to improve their wording.
 
 ## Checkpoint 2: pre-transition gate
+
+Completion gate: do not claim done or move a plan to `executed/` until
+`aw ipd lint --phase pre-transition` reports `conforming` and every validation item (`V-*`) is
+verified with concrete pasted evidence (real commands run and actual output pasted).
 
 When every `E-*` is `performed`+checked and every `V-*` is `pass`+checked with nonempty observed
 evidence, run:
@@ -229,6 +260,71 @@ The only permitted exception to invoking `aw ipd lint` is the labeled bootstrap 
 (`machine preflight unavailable: bootstrap`), valid SOLELY while the implementation Set that creates
 the linter is still creating it. Once `aw ipd lint` exists, the tool being unavailable is exit `2`
 and fails closed; there is no permanent prose-only fallback.
+
+## Shared checkout, commit recovery, and manual publish lock
+
+Other agents and humans may work concurrently in the same checkout. Uncommitted changes and
+untracked files you did not create are not yours: never revert, stage, commit, discard,
+reformat, or clean up another party's work, even when it looks broken or unfinished. If a file
+you must edit is changing under you and the two sets of changes cannot be safely combined, STOP
+and report rather than overwriting.
+
+### Tooled commits (`aw commit`) and failed raw-commit recovery
+
+Commit through `aw commit`, not raw `git commit`. `aw commit` snapshots the Git index before
+staging, stages only your explicit paths, commits only the intersection of those paths with what
+it itself staged, and on any failure resets only its own paths so a co-worker's restored path
+can never enter your commit. When a mutating pre-commit hook rewrites one of your own paths and
+rejects, `aw commit` re-stages that path and retries once. If no form of `aw commit` fits your
+case, state explicitly in your report what you ran and why, and verify the staged set as follows.
+
+Before every raw commit, inspect the staged paths and unstage anything that is not yours:
+
+```sh
+git diff --cached --name-only    # every path here must be one you modified for this task
+git restore --staged <path>      # unstage anything that is not yours, then commit
+```
+
+Path-scoping `git commit -- <paths>` is not sufficient on its own: it still commits whatever is
+already staged for those paths, including a co-worker's edits to the same file. Scope the command
+and verify the staged set. If you sweep someone else's work into your commit, their provenance
+is lost and their tooling can no longer see its changes as pending; state so plainly in your
+report if it happens.
+
+Re-verify after every failed raw commit. When you run raw `git commit`, `pre-commit` stashes
+unstaged changes and restores them when a hook rejects the commit, and that restore can leave
+paths you never staged sitting in the index. A hook failure therefore invalidates any index
+check you ran before it: re-run `git diff --cached --name-only` after every failed raw commit
+attempt before retrying. A mutating hook (such as a whitespace or end-of-file fixer or a
+formatter) also rewrites your file and rejects, so your retry must re-stage the rewritten path.
+Never fix a polluted index with a bare `git reset` or `git stash`, which discards or unstages a
+co-worker's work; unstage precisely, path by path, with `git restore --staged <path>`.
+
+### Manual publish integration lock (`aw integration-lock`)
+
+A driver in this checkout serializes its publishes to `main` behind a repository-scoped
+integration lock so two drivers never merge at the same time. A manual merge without that lock
+can race a live driver and discard completed validations or refuse a prepared fast-forward.
+
+Before touching `main` by hand, inspect holder status and wrap the entire publish in the lock:
+
+```sh
+aw integration-lock --status                          # read-only check of current lock holder
+aw integration-lock -- git merge --ff-only <branch>   # hold the lock across the whole publish
+```
+
+Wrap the whole publish, not only the merge, and re-read `main`'s tip inside the lock rather than
+before acquiring it: a tip read while waiting is a stale read. When another party holds the
+lock, `aw integration-lock` waits and names the holder, then exits 1 (with nothing merged)
+rather than waiting forever.
+
+This lock is a protocol, not an enforcement boundary. It binds every party that uses it, and it
+cannot stop a raw `git merge` typed by someone who bypasses it. A merge-blocking Git hook is
+deliberately not used here because it would be local-only, skippable, and would miss the fast-forward
+happy path (which creates no commit). Publishing with `--ff-only` is a useful backstop because a
+diverged tip refuses instead of merging, but `--ff-only` is not a substitute for holding the
+lock because it is blind to a peer that advanced `main` in a way your branch can still
+fast-forward over. Hold the lock and let `--ff-only` catch what the lock cannot.
 
 ## What this workflow is not
 

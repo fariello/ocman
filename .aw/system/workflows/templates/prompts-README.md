@@ -5,9 +5,14 @@ grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>.prompt.md` (the creating machine's loc
 is the Set id, defaulting to the slug for a prompt that belongs to no group; `NN` is the order
 within that Set; `<id6>` is the prompt's own stable 6-character citation handle; `<slug>` is
 lowercase kebab-case; `.prompt` is the uniform artifact-type facet), the same convention as plans
-and specs. Do NOT hand-name a staged prompt: `aw prompts new` mints the `id6`, initializes
-`.aw/records/meta/<id6>.jsonl`, and writes the leading metadata mirror comment (dry-run by default,
-`--apply` to write, never auto-staged).
+and specs.
+
+**Before creating or editing a staged prompt, read this README.** Create, transition, and rename
+tracked prompts with `aw prompts new`, `aw prompts set`, `aw rename prompts`, and `aw describe`
+rather than hand-naming files or hand-editing `.aw/records/meta/<id6>.jsonl` or the leading metadata
+comment (`aw prompts new` is dry-run by default; pass `--apply` to write, never auto-staged). When a
+prompt cites repository code or documentation, use durable anchors (`path::Symbol`, `path#Heading`,
+or `path` "text"; line numbers are hints only) and verify citations with `aw check citations`.
 
 Any pre-cutover legacy `YYYYMMDD-HHMM-NN-<slug>.prompt.md` names are converted to the clustered
 grammar by `aw migrate metadata` (or individually with `aw rename prompts <legacy-name> --to-id6`).

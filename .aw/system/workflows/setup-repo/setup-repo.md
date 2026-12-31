@@ -20,6 +20,14 @@ but behind the current baseline, e.g. an old generated file or tool version - of
 refresh). Report the classification per area up front so the user sees the drift, then
 only propose changes for the non-conformant items.
 
+**Targeted mode (`/aw-setup-repo docs`):** When invoked with the `docs` argument
+(for example `/aw-setup-repo docs`, forwarded through `$ARGUMENTS` from
+`.opencode/commands/aw-setup-repo.md` or `.claude/commands/aw-setup-repo.md`, or when
+`aw doctor` points the operator here), run only installed documentation parity discovery
+from Step 0 (items 1 and 6) and proceed directly to Step 1c without walking unrelated
+setup steps. Targeted `/aw-setup-repo docs` MUST NOT remove `.aw/setup-repo-needed.md`;
+that reminder clears only after a full `/aw-setup-repo` pass reaches the Finish section.
+
 ## Operating principles (MUST)
 
 - **Ask before each change.** You must read and follow `../askme/askme.md` whenever you
@@ -62,6 +70,18 @@ Before proposing anything, determine and briefly report:
 5. Drift check (for re-runs / post-update): is `.aw/system/workflows/` present but behind
    the source you were invoked from (renamed/removed files, missing new lenses)? If so,
    the framework-install step (1) is "outdated", not "conformant".
+6. Installed documentation parity check: run `aw doctor --json` and `aw docs cleanup --json`
+   (read-only preview) to inspect scaffold READMEs under `.aw/records/` (or `.agents/` in
+   legacy layout) and `.aw/inbox/README.md`. Classify Step 1c (installed documentation
+   parity) using the exact output:
+   - **conformant**: zero `stock_outdated` entries, zero `planned_files`, zero
+     `ambiguous_items`, and zero `doctor.dangling-doc-reference` findings.
+   - **outdated**: one or more unmodified retired stock READMEs (`classification == "known-stale"`
+     listed in `stock_outdated`) and zero customized drifted files; upgradable with backup
+     via `aw install`.
+   - **partial**: one or more customized READMEs (`classification == "user-owned"`) with
+     stale links, legacy `.agents/` references, retired stock boilerplate, or ambiguous
+     sections (whether or not `stock_outdated` files are also present).
 
 Then present a short **conformance report + checklist**: for each applicable step, its
 classification (conformant / partial / missing / outdated / not applicable) and the
@@ -146,6 +166,81 @@ these workflows:
   agreed flags); it performs history-preserving `git mv`, staged NOT committed - remind the user to
   review and commit. On no, leave everything and record it as a noted gap. Classify: conformant /
   files-need-normalizing / not-applicable.
+- **Artifact ID issuance mode (optional advisory):** check `artifact_ids.issuance_mode` in
+  `.aw/config/project.json` on repositories at `metadata_schema >= 2` (or read the
+  `Artifact IDs` output from `aw doctor`). Fresh `aw install` defaults to `"id10"`, while
+  existing metadata-v2 repositories that omit `artifact_ids.issuance_mode` continue minting
+  legacy `"id6"` identifiers.
+  - Skip this advisory when `metadata_schema` is absent or below `2`, or when
+    `artifact_ids.issuance_mode` is explicitly set to `"id10"` or paused at `"id6"`.
+  - When `artifact_ids.issuance_mode` is absent or `null` (or malformed and falling back to
+    `"id6"`), report an optional, non-failing advisory. Never classify this as a
+    non-conformant defect and never auto-edit `project.json`.
+  - Direct interested operators to run `aw migrate artifact-ids` (preview first, then
+    `aw migrate artifact-ids --apply --preview-token <token>`) to opt into `"id10"`, or
+    `aw migrate artifact-ids --pause` to record an explicit `"id6"` pause.
+
+### 1c. Installed documentation parity cleanup
+
+Reconcile parity drift in installed scaffold READMEs without overwriting customized
+repository notes or bypassing git diff review. Operators pointed here by `aw doctor` may
+invoke `/aw-setup-repo docs` to run Step 0 discovery (items 1 and 6) and this step alone.
+
+```mermaid
+flowchart TD
+    A["Run aw doctor --json and aw docs cleanup --json (preview)"] --> B{"Drift class?"}
+    B -->|Conformant| C["No changes needed; stop"]
+    B -->|Outdated only| D["Direct maintainer to run aw install (backup-first upgrade)"]
+    B -->|Partial / customized drift| E{"Scheduled target files tracked and clean in git?"}
+    E -->|No| F["Stop and ask maintainer to track, commit, or stash target edits first"]
+    E -->|Yes| G["Ask maintainer via ../askme/askme.md and run aw docs cleanup --apply --yes"]
+    G --> H{"Ambiguous links or custom-mixed sections remaining?"}
+    H -->|Yes| I["Inspect each item against live repo and template; ask maintainer one decision at a time via ../askme/askme.md"]
+    H -->|No| J["Run aw doctor --json and verify 0 doctor.dangling-doc-reference findings"]
+    I --> J
+    J --> K["Present git diff for maintainer review (never auto-commit or push)"]
+```
+
+Follow these steps in order:
+
+1. **Separate `known-stale` files from customized drifted files.**
+   - For unmodified retired stock READMEs (`stock_outdated`, `classification == "known-stale"`),
+     do NOT overwrite them manually or through `aw docs cleanup`. Direct the maintainer to
+     run `aw install`, which upgrades unmodified retired stock READMEs with backup while
+     leaving customized `user-owned` files untouched.
+   - If only `stock_outdated` files exist and zero customized files have drift, report the
+     list, recommend `aw install`, and stop Step 1c.
+2. **Verify a tracked, clean git working tree before editing.**
+   - Check `git status --porcelain` for every target README scheduled for editing (including
+     files in a companion records repository when records live outside the main repo).
+   - If any target file is outside a git work tree, untracked, or has uncommitted local
+     changes, fail closed: do NOT edit or overwrite it. Ask the maintainer to track, commit,
+     or stash those edits before proceeding.
+3. **Preview and confirm mechanical cleanup.**
+   - Run `aw docs cleanup --json` (read-only preview) and inspect `planned_files`,
+     `mechanical_changes`, `stock_outdated`, and `ambiguous_items`.
+   - Before modifying any file, ask the maintainer for confirmation following
+     `../askme/askme.md`, stating the files that will change, the legacy link rewrites and
+     standalone boilerplate reconciliations, and that custom project notes stay untouched.
+   - On approval, run `aw docs cleanup --apply --yes`. It updates only safe mechanical items
+     and leaves edits in the working tree without committing.
+4. **Resolve remaining ambiguous items one decision at a time.**
+   - For every entry in `ambiguous_items` (dangling links with no unique live target,
+     unmapped `.agents/` references, or customized sections mixing retired boilerplate with
+     repository-specific prose), inspect the surrounding lines in the target file, the live
+     repository paths, and the referenced current template under
+     `.aw/system/workflows/templates/` (or the inline `comms/README.md` template).
+   - Ask the maintainer one decision at a time following `../askme/askme.md` before editing
+     any ambiguous item. Always preserve all repository-specific project notes verbatim
+     unless the maintainer explicitly directs a wording change.
+5. **Verify zero dangling references and present `git diff`.**
+   - Re-run `aw doctor --json` and verify that it reports zero
+     `doctor.dangling-doc-reference` findings across the cleaned files (and zero
+     `doctor.doc-customized-drift` findings once ambiguous items are resolved).
+   - Leave all edits in the working tree and present `git diff` for maintainer review. Stage
+     changes only if the maintainer asks; never auto-commit unless asked; never push.
+   - If running targeted `/aw-setup-repo docs`, stop here and do NOT remove
+     `.aw/setup-repo-needed.md`.
 
 ### 2. Secret scanning (CI + local hook)
 
@@ -240,6 +335,13 @@ the out-of-repo/advisory items the user must do themselves. Remind them the chan
 staged (not committed) and suggest a single setup commit. Point them at `/aw-release-review`
 and the relevant `/aw-assess` workflows for deeper, ongoing checks.
 
-**Clear the setup reminder:** Upon reaching this successful terminal summary, remove the per-repo reminder file `.aw/setup-repo-needed.md` (e.g. `rm -f .aw/setup-repo-needed.md`) to mark setup complete. If the workflow was interrupted, cancelled, or failed validation, do NOT remove it; leave the reminder in place so this repo still shows setup as pending. (The old `aw complete setup-repo` action verb was removed; the gitignored marker file, which documents "delete this file to dismiss", is now the clear mechanism.)
+**Clear the setup reminder:** Upon reaching this successful terminal summary after a full
+`/aw-setup-repo` pass, remove the per-repo reminder file `.aw/setup-repo-needed.md` (e.g.
+`rm -f .aw/setup-repo-needed.md`) to mark setup complete. Do NOT remove
+`.aw/setup-repo-needed.md` after a targeted `/aw-setup-repo docs` run, and do NOT remove
+it if the workflow was interrupted, cancelled, or failed validation; leave the reminder in
+place so this repo still shows setup as pending. (The old `aw complete setup-repo` action
+verb was removed; the gitignored marker file, which documents "delete this file to
+dismiss", is now the clear mechanism.)
 
 Do not push. Do not commit unless the user asks.

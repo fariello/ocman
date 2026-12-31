@@ -2,6 +2,8 @@
 
 Durable reference documentation, research notes, and narrative execution walkthroughs.
 
+**Read a tree's `README.md` before creating or editing any artifact in that tree.** Use the owning `aw` commands rather than hand-naming files or hand-editing metadata logs. When a technical document cites repository code or documentation, use durable anchors (`path::Symbol`, `path#Heading`, or `path` "text"; line numbers are hints only) and verify citations with `aw check citations`.
+
 These are the STANDARD buckets. The list sets expectations; it does NOT limit what may live under `.aw/records/` (other durable-doc content is allowed):
 
 - **`research/`** - durable research, surveys, or analysis that an agent relied on for design or architecture decisions.

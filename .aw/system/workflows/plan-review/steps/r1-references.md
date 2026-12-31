@@ -1,6 +1,6 @@
 # Check R1: References
 
-Check every citation in the plan. Until the citation resolver exists (Order 03, Stage 2), the agent checks every citation in the plan itself, locating each by symbol, heading, or quoted text (spec Section 4.2 row R1), and records `not-found`/`ambiguous`/`moved` results as findings per `_findings.md`.
+Check every citation in the plan. Start with the pre-pass `## Citation Check Report (advisory)` supplied in the prompt (or run `aw check citations <plan-path>` in an interactive session). Address every non-`ok` result (`not-found`, `ambiguous`, `file-missing`, or `moved-to <path>`) by repairing the citation in the plan or recording it in the current round's `### Findings` table or `### Step R1` subsection per `_findings.md`. Citations marked with trailing `(proposed)` (for example `` `src/new.py::parse` (proposed) ``) are exempt when naming targets this plan creates.
 
 For each eligible plan:
 1. Read the whole plan.

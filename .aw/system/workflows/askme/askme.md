@@ -180,7 +180,10 @@ substitute "as discussed", "the earlier choice", or a link for that context.
 
 Keep one decision per prompt. Its context and options together must provide
 everything needed to answer. Put each option's meaning and consequences
-in its description; do not repeat the option list in surrounding prose.
+in its description; do not repeat the option list in surrounding prose or
+preview choices the tool already renders. Optional prose may precede a
+prompt, but only for one question at a time and only as a supplement. Omit
+chronology, filenames, or quotes unless they are essential for the decision.
 If the interface cannot fit the necessary explanation, ask the full question
 in chat rather than presenting an abbreviated, unintelligible tool prompt.
 
